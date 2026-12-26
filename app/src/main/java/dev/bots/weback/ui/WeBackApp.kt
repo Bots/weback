@@ -78,6 +78,7 @@ import dev.bots.weback.R
 import dev.bots.weback.boot.BootStage
 import dev.bots.weback.boot.BootVerifier
 import dev.bots.weback.core.Trust
+import dev.bots.weback.core.FirmwareUpdates
 import dev.bots.weback.core.LedgerCodec
 import dev.bots.weback.core.LedgerEntry
 import dev.bots.weback.core.LedgerMerger
@@ -419,6 +420,39 @@ fun WeBackApp() {
         }.start()
     }
 
+    var fwState by remember { mutableStateOf<FirmwareUpdates.State?>(null) }
+    var fwBusy by remember { mutableStateOf(false) }
+    var fwMessage by remember { mutableStateOf("") }
+    val queryFwState: () -> Unit = {
+        Thread {
+            val transport = ShizukuTransport()
+            val all = FirmwareUpdates.packageLines(transport.exec("pm list packages", 15_000).stdout)
+            val disabled = FirmwareUpdates.packageLines(transport.exec("pm list packages -d", 15_000).stdout)
+            fwState = FirmwareUpdates.state(all, disabled)
+        }.start()
+    }
+    LaunchedEffect(shizukuState) {
+        if (shizukuState == ShizukuState.GRANTED) queryFwState()
+    }
+    val setFwDisabled: (Boolean) -> Unit = { disable ->
+        if (!fwBusy) {
+            fwBusy = true
+            fwMessage = ""
+            Thread {
+                val transport = ShizukuTransport()
+                val all = FirmwareUpdates.packageLines(transport.exec("pm list packages", 15_000).stdout)
+                val cmds = if (disable) FirmwareUpdates.disableCommands(all) else FirmwareUpdates.enableCommands(all)
+                var ok = 0
+                for (cmd in cmds) {
+                    if (transport.exec(cmd, 15_000).exitCode == 0) ok++
+                }
+                fwMessage = "$ok of ${cmds.size} updaters " + if (disable) "disabled" else "enabled"
+                val disabled = FirmwareUpdates.packageLines(transport.exec("pm list packages -d", 15_000).stdout)
+                fwState = FirmwareUpdates.state(all, disabled)
+                fwBusy = false
+            }.start()
+        }
+    }
     val rebootPhone: () -> Unit = {
         rebootMessage = "Requesting reboot..."
         Thread {
@@ -598,6 +632,13 @@ fun WeBackApp() {
                                     shizukuState = ShizukuGate.state()
                                 },
                                 onRoot = { showRunConfirm = true },
+                            )
+                            FirmwareUpdatesCard(
+                                state = fwState,
+                                busy = fwBusy,
+                                message = fwMessage,
+                                shizukuGranted = shizukuState == ShizukuState.GRANTED,
+                                onToggle = setFwDisabled,
                             )
                             pixelGuidance?.let {
                                 PixelCard(it)
@@ -1005,6 +1046,73 @@ private fun <T> verifiedRemote(name: String, decode: (String) -> T): T? {
     val sig = RemoteData.fetch(GitHubSource.rawUrl("$name.sig")) ?: return null
     if (!Trust.verify(data.toByteArray(), sig)) return null
     return runCatching { decode(data) }.getOrNull()
+}
+
+@Composable
+private fun FirmwareUpdatesCard(
+    state: FirmwareUpdates.State?,
+    busy: Boolean,
+    message: String,
+    shizukuGranted: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, Color(0x18FFFFFF), RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Firmware updates", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        when {
+                            !shizukuGranted -> "Needs Shizuku to change."
+                            state == null -> "Checking Samsung update checkers..."
+                            state == FirmwareUpdates.State.DISABLED -> "Update checkers are disabled. No OTA prompts, even without root."
+                            state == FirmwareUpdates.State.PARTIAL -> "Some update checkers are still enabled."
+                            state == FirmwareUpdates.State.UNAVAILABLE -> "No Samsung update packages found."
+                            else -> "Samsung update checkers are enabled."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (message.isNotEmpty()) {
+                        Text(
+                            message,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = Mint,
+                        )
+                    }
+                }
+                Switch(
+                    checked = state == FirmwareUpdates.State.DISABLED,
+                    onCheckedChange = onToggle,
+                    enabled = shizukuGranted && !busy && state != null &&
+                        state != FirmwareUpdates.State.UNAVAILABLE,
+                )
+            }
+            Text("IN PLAIN ENGLISH", style = MaterialTheme.typography.labelSmall, color = Sky)
+            Text(
+                "Turning this off blocks Samsung's update checkers at the system level, so " +
+                    "the phone stops nagging about firmware updates. The block is normal " +
+                    "Android package state: it survives reboots and does not need root to " +
+                    "stay on. Turn it back on any time to check for updates again.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 @Composable

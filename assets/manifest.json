@@ -403,8 +403,8 @@
     },
     {
       "path": "99491_ksu_module.bin",
-      "sha256": "0a45fdd0e95a3bbf7776a6e404dfd4d736590ed6ef9e3b817696802839215ec2",
-      "size": 480720
+      "sha256": "88dfa46395894a77bce9faeb617546a602f6b415c919c6253ffe7c8e5946ff85",
+      "size": 472256
     },
     {
       "path": "99491_ksu_module_6.1.bin",
@@ -693,7 +693,7 @@
     },
     {
       "path": "module-hashes.txt",
-      "sha256": "3374b85af43cbf1acaee5127a9f1d89955e0b1b8715ba8fffab5b4feeb207b82",
+      "sha256": "79cda458ff4c76f7949dd43b2880cb8f4544967a9714aaac44acf02c4e754f3e",
       "size": 976
     },
     {
