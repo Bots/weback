@@ -14,7 +14,9 @@ def collect(assets: Path) -> list[dict]:
     entries = []
     for path in sorted(p for p in assets.rglob("*") if p.is_file()):
         rel = path.relative_to(assets).as_posix()
-        if rel == MANIFEST_NAME:
+        if rel == MANIFEST_NAME or rel.endswith(".sig"):
+            # manifest itself plus ECDSA signatures are trust metadata,
+            # not part of the signed artifact set
             continue
         data = path.read_bytes()
         entries.append({

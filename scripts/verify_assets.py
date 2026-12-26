@@ -107,7 +107,10 @@ def check_assets(assets: Path) -> list[str]:
     on_disk = {
         p.relative_to(assets).as_posix()
         for p in assets.rglob("*")
-        if p.is_file() and p.relative_to(assets).as_posix() != MANIFEST_NAME
+        if p.is_file()
+        and p.relative_to(assets).as_posix()
+        not in (MANIFEST_NAME,)  # trust metadata: manifest itself + signatures
+        and not p.relative_to(assets).as_posix().endswith(".sig")
     }
     uncovered = sorted(on_disk - covered)
     if uncovered:
