@@ -663,8 +663,8 @@
     },
     {
       "path": "ksu-ko/android16-6.12_kernelsu.ko",
-      "sha256": "241d3b4e9d97ba2a56ac8c852048d1a1e571d82a5df5cd79067f1405959dec7f",
-      "size": 480720
+      "sha256": "1d9652281c007af154e382fbab27b85df6e56bbc9504c8ed7f5968231d9fa482",
+      "size": 677128
     },
     {
       "path": "ksu-ko/android17-6.18_kernelsu.ko",
@@ -693,7 +693,7 @@
     },
     {
       "path": "module-hashes.txt",
-      "sha256": "3fcfb2a7abc3cb28edc6902f257953ed58035ff850ce2d3ecead1c745d6eb3b5",
+      "sha256": "b076753b1047e4b2fee68f3486c28aabf840b5833a34da66d66c1abc2e50b1fb",
       "size": 976
     },
     {

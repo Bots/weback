@@ -41,3 +41,6 @@ input/
 .DS_Store
 *.swp
 *~
+signing-key.pem
+*.pem
+!trust/signing-pub.pem

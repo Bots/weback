@@ -75,6 +75,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import dev.bots.weback.R
+import dev.bots.weback.boot.BootStage
+import dev.bots.weback.boot.BootVerifier
+import dev.bots.weback.core.Trust
 import dev.bots.weback.core.LedgerCodec
 import dev.bots.weback.core.LedgerEntry
 import dev.bots.weback.core.LedgerMerger
@@ -144,6 +147,13 @@ fun WeBackTheme(content: @Composable () -> Unit) {
 fun WeBackApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("weback", Context.MODE_PRIVATE) }
+    val bootStages = remember { BootVerifier.run(context) }
+    val verifiedBoot = bootStages.none { !it.ok && it.fatal }
+    var bootDone by remember { mutableStateOf(false) }
+    if (!bootDone) {
+        BootSequenceScreen(bootStages, onDone = { bootDone = true })
+        return
+    }
     var disclaimerAgreed by remember {
         mutableStateOf(prefs.getBoolean("disclaimer_agreed", false))
     }
@@ -172,12 +182,18 @@ fun WeBackApp() {
     var remoteLedgerEntries by remember { mutableStateOf<List<LedgerEntry>>(emptyList()) }
     LaunchedEffect(Unit) {
         Thread {
-            val remoteMethods = RemoteData.fetch(GitHubSource.rawUrl("methods.json"))
-                ?.let(MethodCatalogCodec::decode)
-            val remoteProfiles = RemoteData.fetch(GitHubSource.rawUrl("profiles.json"))
-                ?.let(ProfileCatalogCodec::decode)
-            val remoteLedger = RemoteData.fetch(GitHubSource.rawUrl("ledger.json"))
-                ?.let(LedgerCodec::decode)?.entries
+            val remoteMethods = verifiedRemote(
+                "methods.json",
+                MethodCatalogCodec::decode,
+            )
+            val remoteProfiles = verifiedRemote(
+                "profiles.json",
+                ProfileCatalogCodec::decode,
+            )
+            val remoteLedger = verifiedRemote(
+                "ledger.json",
+                LedgerCodec::decode,
+            )?.entries
             if (remoteMethods != null) {
                 methodCatalog = remoteMethods
                 dataSource = "github:${GitHubSource.DEFAULT_REPO}"
@@ -304,7 +320,8 @@ fun WeBackApp() {
     )
     val preflightIssues = methodSpec?.let { RootFramework.preflight(target, it) }.orEmpty()
     val preflightClear = preflightIssues.isEmpty() && rootOutcome != TestOutcome.PARKED
-    val canRun = profileId != null &&
+    val canRun = verifiedBoot &&
+        profileId != null &&
         managers.isNotEmpty() &&
         shizukuState == ShizukuState.GRANTED &&
         methodSpec?.verified == true &&
@@ -899,6 +916,95 @@ internal fun RunConfirmDialog(
             }
         },
     )
+}
+
+@Composable
+private fun BootSequenceScreen(stages: List<BootStage>, onDone: () -> Unit) {
+    val verified = stages.none { !it.ok && it.fatal }
+    var shown by remember { mutableStateOf(1) }
+    LaunchedEffect(stages) {
+        while (shown < stages.size) {
+            delay(160)
+            shown++
+        }
+        if (verified) {
+            delay(600)
+            onDone()
+        }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF070B10))
+            .padding(28.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "WEBACK BOOT",
+                style = MaterialTheme.typography.titleMedium,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                "verifying toolchain against pinned key",
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            stages.take(shown).forEach { stage ->
+                val tag = when {
+                    stage.ok -> "[ OK ]"
+                    stage.fatal -> "[FAIL]"
+                    else -> "[WARN]"
+                }
+                val color = when {
+                    stage.ok -> Mint
+                    stage.fatal -> Red
+                    else -> Amber
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        tag,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = color,
+                    )
+                    Text(
+                        buildString {
+                            append(stage.label)
+                            if (stage.detail.isNotEmpty()) append("  (${stage.detail})")
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            if (shown >= stages.size && !verified) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Toolchain failed verification. ROOT is disabled.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Red,
+                )
+                Button(onClick = onDone) {
+                    Text("Continue anyway", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+private fun <T> verifiedRemote(name: String, decode: (String) -> T): T? {
+    val data = RemoteData.fetch(GitHubSource.rawUrl(name)) ?: return null
+    val sig = RemoteData.fetch(GitHubSource.rawUrl("$name.sig")) ?: return null
+    if (!Trust.verify(data.toByteArray(), sig)) return null
+    return runCatching { decode(data) }.getOrNull()
 }
 
 @Composable
