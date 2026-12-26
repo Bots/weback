@@ -107,30 +107,30 @@ import dev.bots.weback.transport.ShizukuTransport
 import rikka.shizuku.Shizuku
 
 private val DarkScheme = darkColorScheme(
-    primary = Color(0xFFFF7B33),
-    onPrimary = Color(0xFF1A0D02),
-    background = Color(0xFF0D0805),
-    surface = Color(0xFF1A1109),
-    surfaceVariant = Color(0xFF26190F),
-    onSurface = Color(0xFFF7EFE6),
-    onSurfaceVariant = Color(0xFFB8A18C),
-    error = Color(0xFFFF6B5E),
+    primary = Color(0xFF7CFFB2),
+    onPrimary = Color(0xFF04130A),
+    background = Color(0xFF070B10),
+    surface = Color(0xFF10161F),
+    surfaceVariant = Color(0xFF172230),
+    onSurface = Color(0xFFEAF2F8),
+    onSurfaceVariant = Color(0xFF8FA3B8),
+    error = Color(0xFFFF7A7A),
 )
 
 private val LightScheme = lightColorScheme(
-    primary = Color(0xFFD95A10),
+    primary = Color(0xFF1F6F4A),
     onPrimary = Color(0xFFFFFFFF),
-    background = Color(0xFFFAF5EF),
+    background = Color(0xFFF4F7F5),
     surface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFF5E9DC),
-    onSurface = Color(0xFF241608),
-    onSurfaceVariant = Color(0xFF7A6550),
+    surfaceVariant = Color(0xFFE7EEE9),
+    onSurface = Color(0xFF0B1B12),
+    onSurfaceVariant = Color(0xFF4B5F55),
 )
 
-private val Amber = Color(0xFFFFB84A)
-private val Mint = Color(0xFFFF7B33)
-private val Sky = Color(0xFFFFC857)
-private val Red = Color(0xFFFF6B5E)
+private val Amber = Color(0xFFF5B74A)
+private val Mint = Color(0xFF7CFFB2)
+private val Sky = Color(0xFF8AB4F8)
+private val Red = Color(0xFFFF7A7A)
 
 @Composable
 fun WeBackTheme(content: @Composable () -> Unit) {
@@ -144,6 +144,16 @@ fun WeBackTheme(content: @Composable () -> Unit) {
 fun WeBackApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("weback", Context.MODE_PRIVATE) }
+    var disclaimerAgreed by remember {
+        mutableStateOf(prefs.getBoolean("disclaimer_agreed", false))
+    }
+    if (!disclaimerAgreed) {
+        DisclaimerModal(onAgree = {
+            prefs.edit().putBoolean("disclaimer_agreed", true).apply()
+            disclaimerAgreed = true
+        })
+        return
+    }
     var showSplash by remember { mutableStateOf(!prefs.getBoolean("splash_seen", false)) }
     if (showSplash) {
         SplashScreen(onContinue = {
@@ -461,7 +471,7 @@ fun WeBackApp() {
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF150C05), Color(0xFF241407))
+                        listOf(Color(0xFF070B10), Color(0xFF0B1622))
                     )
                 )
                 .padding(padding)
@@ -892,12 +902,36 @@ internal fun RunConfirmDialog(
 }
 
 @Composable
+private fun DisclaimerModal(onAgree: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = {},
+        title = {
+            Text("Before you continue", fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Text(
+                "WeBack modifies your device at the system level. This software may " +
+                    "brick your phone, bootloop, panic, or lose data. You are solely " +
+                    "responsible for your device and your data. By tapping I agree you " +
+                    "release the authors and maintainers from all liability for any " +
+                    "damage, data loss, or voided warranty.",
+            )
+        },
+        confirmButton = {
+            Button(onClick = onAgree) {
+                Text("I agree", fontWeight = FontWeight.Bold)
+            }
+        },
+    )
+}
+
+@Composable
 private fun SplashScreen(onContinue: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(listOf(Color(0xFF241407), Color(0xFF150C05)))
+                Brush.verticalGradient(listOf(Color(0xFF0B1622), Color(0xFF070B10)))
             )
             .padding(28.dp),
         contentAlignment = Alignment.Center,
@@ -933,13 +967,6 @@ private fun SplashScreen(onContinue: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                "Disclaimer: this software may brick your phone, bootloop, panic, or " +
-                    "lose data. You are responsible for your device and your data. " +
-                    "By continuing you release all liability from the authors and maintainers.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Button(
                 onClick = onContinue,
@@ -1146,7 +1173,7 @@ internal fun PrimaryActionCard(
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Amber,
-                    contentColor = Color(0xFF1A0D02),
+                    contentColor = Color(0xFF04130A),
                 ),
             ) {
                 Text("Reboot phone", fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -1220,7 +1247,7 @@ internal fun PrimaryActionCard(
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (verified) Mint else Amber,
-                        contentColor = Color(0xFF1A0D02),
+                        contentColor = Color(0xFF04130A),
                     ),
                     onClick = onRoot,
                 ) {
@@ -1377,7 +1404,7 @@ internal fun ResultCard(
                 enabled = !rootChecking,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = verifyContainer,
-                    contentColor = Color(0xFF1A0D02),
+                    contentColor = Color(0xFF04130A),
                 ),
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
@@ -2030,7 +2057,7 @@ private fun MethodChoiceCard(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(
-                        if (active) Color(0x14FF7B33) else MaterialTheme.colorScheme.surfaceVariant,
+                        if (active) Color(0x147CFFB2) else MaterialTheme.colorScheme.surfaceVariant,
                         RoundedCornerShape(12.dp),
                     )
                     .border(
@@ -2334,7 +2361,7 @@ private fun WorksOnCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
-                            if (thisPhone) Color(0x14FF7B33)
+                            if (thisPhone) Color(0x147CFFB2)
                             else MaterialTheme.colorScheme.surfaceVariant,
                             RoundedCornerShape(14.dp),
                         )
@@ -2534,7 +2561,7 @@ private fun InfoLine(label: String, value: String, mono: Boolean = false) {
 private fun MethodChip(label: String, active: Boolean) {
     Text(
         label,
-        color = if (active) Color(0xFF1A0D02) else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (active) Color(0xFF04130A) else MaterialTheme.colorScheme.onSurfaceVariant,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
@@ -2555,7 +2582,7 @@ private fun MethodSelectorChip(
 ) {
     Text(
         label,
-        color = if (active) Color(0xFF1A0D02) else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (active) Color(0xFF04130A) else MaterialTheme.colorScheme.onSurfaceVariant,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
@@ -2573,7 +2600,7 @@ private fun PlainEnglish(text: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0x14FF7B33), RoundedCornerShape(12.dp))
+            .background(Color(0x147CFFB2), RoundedCornerShape(12.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -2622,7 +2649,7 @@ private fun TechDetails(content: @Composable () -> Unit) {
 internal fun StatusPill(text: String, color: Color) {
     Text(
         text,
-        color = Color(0xFF1A0D02),
+        color = Color(0xFF04130A),
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
