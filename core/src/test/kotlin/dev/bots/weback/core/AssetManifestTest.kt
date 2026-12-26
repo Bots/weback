@@ -19,13 +19,22 @@ class AssetManifestTest {
         val onDisk = assetRoot.walkTopDown()
             .filter { it.isFile }
             .map { it.relativeTo(assetRoot).path.replace(File.separatorChar, '/') }
-            .filter { it != "manifest.json" }
+            .filter { it != "manifest.json" && !it.endsWith(".sig") }
             .toSet()
         assertEquals(onDisk, byPath.keys)
         for (entry in manifest.files) {
             val file = File(assetRoot, entry.path)
             assertEquals(entry.size, file.length(), entry.path)
             assertEquals(entry.sha256, sha256(file), entry.path)
+        }
+    }
+
+    @Test
+    fun shippedArtifactsCarryValidSignatures() {
+        for (name in listOf("manifest.json", "methods.json", "profiles.json", "ledger.json")) {
+            val data = File(assetRoot, name).readBytes()
+            val sig = File(assetRoot, "$name.sig").readText()
+            assertTrue(Trust.verify(data, sig), "$name signature must verify against the pinned key")
         }
     }
 
