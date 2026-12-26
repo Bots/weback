@@ -62,6 +62,16 @@ class FirmwareUpdatesTest {
     }
 
     @Test
+    fun `installed ota packages filters to known list`() {
+        val out = "package:com.reddit.frontpage\npackage:com.sec.android.soagent\n" +
+            "package:dev.bots.weback\npackage:com.wssyncml.dm\n"
+        assertEquals(
+            setOf("com.sec.android.soagent", "com.wssyncml.dm"),
+            FirmwareUpdates.installedOtaPackages(out),
+        )
+    }
+
+    @Test
     fun `known samsung ota packages are listed`() {
         assertTrue(FirmwareUpdates.PACKAGES.contains("com.wssyncml.dm"))
         assertTrue(FirmwareUpdates.PACKAGES.contains("com.sec.android.soagent"))
