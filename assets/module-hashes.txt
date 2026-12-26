@@ -6,5 +6,5 @@
 d51bcc65ecd4455ae5637992fb40674b5a5967ddd7f8efa2db6715d056f9b626  ksu-ko/android14-5.15_kernelsu.ko
 d0f9bd26dd987c8978311d4ec6b71d6b1ec8c19b2e412bfd9ee6580c89d2bbae  ksu-ko/android14-6.1_kernelsu.ko
 57788c6955d1a4ba8c31dbc32eb8b37fbe21cc99d3ec26699ec6365344848fc5  ksu-ko/android15-6.6_kernelsu.ko
-241d3b4e9d97ba2a56ac8c852048d1a1e571d82a5df5cd79067f1405959dec7f  ksu-ko/android16-6.12_kernelsu.ko
+1d9652281c007af154e382fbab27b85df6e56bbc9504c8ed7f5968231d9fa482  ksu-ko/android16-6.12_kernelsu.ko
 066f7d0989e2cacb9c07e0a3625baa2736b6e76e76b8f2c45224870644ecb3ab  ksu-ko/android17-6.18_kernelsu.ko
