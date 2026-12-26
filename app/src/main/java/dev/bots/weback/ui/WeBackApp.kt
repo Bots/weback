@@ -426,8 +426,8 @@ fun WeBackApp() {
     val queryFwState: () -> Unit = {
         Thread {
             val transport = ShizukuTransport()
-            val all = FirmwareUpdates.packageLines(transport.exec("pm list packages", 15_000).stdout)
-            val disabled = FirmwareUpdates.packageLines(transport.exec("pm list packages -d", 15_000).stdout)
+            val all = FirmwareUpdates.installedOtaPackages(transport.exec("pm list packages", 15_000).stdout)
+            val disabled = FirmwareUpdates.installedOtaPackages(transport.exec("pm list packages -d", 15_000).stdout)
             fwState = FirmwareUpdates.state(all, disabled)
         }.start()
     }
@@ -440,14 +440,14 @@ fun WeBackApp() {
             fwMessage = ""
             Thread {
                 val transport = ShizukuTransport()
-                val all = FirmwareUpdates.packageLines(transport.exec("pm list packages", 15_000).stdout)
+                val all = FirmwareUpdates.installedOtaPackages(transport.exec("pm list packages", 15_000).stdout)
                 val cmds = if (disable) FirmwareUpdates.disableCommands(all) else FirmwareUpdates.enableCommands(all)
                 var ok = 0
                 for (cmd in cmds) {
                     if (transport.exec(cmd, 15_000).exitCode == 0) ok++
                 }
                 fwMessage = "$ok of ${cmds.size} updaters " + if (disable) "disabled" else "enabled"
-                val disabled = FirmwareUpdates.packageLines(transport.exec("pm list packages -d", 15_000).stdout)
+                val disabled = FirmwareUpdates.installedOtaPackages(transport.exec("pm list packages -d", 15_000).stdout)
                 fwState = FirmwareUpdates.state(all, disabled)
                 fwBusy = false
             }.start()

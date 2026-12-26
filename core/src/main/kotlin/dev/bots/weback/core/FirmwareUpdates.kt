@@ -26,6 +26,10 @@ object FirmwareUpdates {
         .filter { it.isNotEmpty() }
         .toSet()
 
+    /** OTA updaters actually present on this device, from `pm list packages` output. */
+    fun installedOtaPackages(output: String): Set<String> =
+        packageLines(output).intersect(PACKAGES.toSet())
+
     fun state(installed: Set<String>, disabled: Set<String>): State = when {
         installed.isEmpty() -> State.UNAVAILABLE
         disabled.containsAll(installed) -> State.DISABLED
