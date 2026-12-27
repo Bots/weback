@@ -305,6 +305,7 @@ fun WeBackApp() {
     var tabIndex by remember { mutableStateOf(0) }
     var showRunConfirm by remember { mutableStateOf(false) }
     var showLogDialog by remember { mutableStateOf(false) }
+    var showRootCheckDialog by remember { mutableStateOf(false) }
     var showPicker by remember { mutableStateOf(false) }
     val rootOutcome = OutcomeClassifier.classify(rootLog)
     val methodSpec = methodCatalog.byId(selectedMethod)
@@ -418,6 +419,7 @@ fun WeBackApp() {
         Thread {
             rootCheck = checkSuId()
             rootChecking = false
+            showRootCheckDialog = true
         }.start()
     }
 
@@ -793,6 +795,12 @@ fun WeBackApp() {
                     onDismiss = { showRunConfirm = false },
                 )
             }
+            if (showRootCheckDialog) {
+                RootCheckDialog(
+                    result = rootCheck,
+                    onDismiss = { showRootCheckDialog = false },
+                )
+            }
             if (showLogDialog) {
                 LogDialog(log = rootLog, onDismiss = { showLogDialog = false })
             }
@@ -944,6 +952,42 @@ internal fun ProfilePickerDialog(
             },
         )
     }
+}
+
+@Composable
+internal fun RootCheckDialog(result: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val live = result.contains("uid=0(root)")
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (live) "Root is live" else "Root is not live") },
+        text = {
+            Column {
+                Text(
+                    if (live) "su -c id returned uid=0(root)."
+                    else "su -c id did not return uid=0(root). Root is not active on this boot.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    result.ifEmpty { "(no output)" },
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text("Close")
+            }
+        },
+        dismissButton = {
+            Button(onClick = { copyLog(context, result) }) {
+                Text("Copy")
+            }
+        },
+    )
 }
 
 @Composable
