@@ -439,9 +439,14 @@ int ksu_endgame_grant_root(void)
         return 0;
 
     errno = 0;
+    fd = -1;
     rc = syscall(SYS_reboot, KSU_MAGIC1, KSU_MAGIC2, 0, &fd);
     printf("[ksu] grant fd rc=%ld errno=%d fd=%d\n", rc, errno, fd);
-    if (rc < 0 || fd < 0)
+    /* The OneSU kprobe installs the grant fd before the syscall body
+     * rejects the reboot itself (uid 2000 lacks CAP_SYS_BOOT), so rc is
+     * -EPERM on a fresh device even though fd is valid and the ioctl
+     * below succeeds.  Trust fd, not rc. */
+    if (fd < 0)
         return (geteuid() == 0) ? 0 : -1;
     errno = 0;
     g = ioctl(fd, KSU_IOCTL_GRANT_ROOT, 0);
@@ -1166,22 +1171,33 @@ int ksu_endgame_finish(void)
     printf("[ksu] module live\n");
 
     /* The victim child runs GRANT_ROOT and stages ksud itself, possibly
-     * after the capcheck result reached us.  Give it time to finish before
-     * falling back to our own (non-root) creds. */
-    dl = now_ms() + 30000L;
-    while (now_ms() < dl) {
-        if (ksu_endgame_kmsg_bad()) {
-            g_bad_dispatch = 1;
-            break;
+     * after the capcheck result reached us.  su can also come up late
+     * (allowlist sync, manager restart) and a grant attempt can land
+     * before the module finished registering its hooks, so poll su and
+     * retry our own grant in rounds instead of one wait + one shot. */
+    int grant_ok = 0;
+    for (int round = 0; round < 3 && !g_su_ok && !grant_ok; round++) {
+        dl = now_ms() + 10000L;
+        while (now_ms() < dl) {
+            if (ksu_endgame_kmsg_bad()) {
+                g_bad_dispatch = 1;
+                break;
+            }
+            out[0] = 0;
+            if (ksu_endgame_su_cmd("id", out, sizeof(out)) == 0 &&
+                strstr(out, "u:r:ksu:s0")) {
+                printf("[ksu] su usable: %s\n", out);
+                g_su_ok = 1;
+                break;
+            }
+            usleep(250000);
         }
-        out[0] = 0;
-        if (ksu_endgame_su_cmd("id", out, sizeof(out)) == 0 &&
-            strstr(out, "u:r:ksu:s0")) {
-            printf("[ksu] su usable: %s\n", out);
-            g_su_ok = 1;
+        if (g_su_ok || g_bad_dispatch)
             break;
+        if (ksu_endgame_grant_root() == 0 && geteuid() == 0) {
+            printf("[ksu] parent GRANT_ROOT ok\n");
+            grant_ok = 1;
         }
-        usleep(250000);
     }
 
     if (g_bad_dispatch) {
@@ -1191,14 +1207,10 @@ int ksu_endgame_finish(void)
         return -1;
     }
 
-    if (!g_su_ok) {
-        int st = ksu_endgame_grant_root();
-
-        if (st != 0 || geteuid() != 0) {
-            printf("[-] GRANT_ROOT failed and su is not usable\n");
-            return -1;
-        }
-        printf("[ksu] parent GRANT_ROOT ok\n");
+    if (!g_su_ok && !grant_ok) {
+        printf("[-] GRANT_ROOT failed and su is not usable\n");
+        printf("[-] open the KernelSU manager once (it syncs the su allowlist), then run WeBack again\n");
+        return -1;
     }
 
     /* Always install/configure ksud for this module, even when su already
