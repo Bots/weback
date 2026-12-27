@@ -393,7 +393,7 @@
     },
     {
       "path": "99491_engine",
-      "sha256": "3353ad8f7ca8c8be3c5b712f4017a59259e5361b22be647817f2af8fc8f49d01",
+      "sha256": "849ee48954d687361616cd0ea3144a797fbfc103bfc1937a643ac4a2bfb424b2",
       "size": 498320
     },
     {
@@ -403,8 +403,8 @@
     },
     {
       "path": "99491_ksu_module.bin",
-      "sha256": "88dfa46395894a77bce9faeb617546a602f6b415c919c6253ffe7c8e5946ff85",
-      "size": 472256
+      "sha256": "0a45fdd0e95a3bbf7776a6e404dfd4d736590ed6ef9e3b817696802839215ec2",
+      "size": 480720
     },
     {
       "path": "99491_ksu_module_6.1.bin",
@@ -693,7 +693,7 @@
     },
     {
       "path": "module-hashes.txt",
-      "sha256": "79cda458ff4c76f7949dd43b2880cb8f4544967a9714aaac44acf02c4e754f3e",
+      "sha256": "546adaae8ba8304c7a0371b365cf223ee6c629cc8cc6bfb8ddcf6e240dad4354",
       "size": 976
     },
     {
