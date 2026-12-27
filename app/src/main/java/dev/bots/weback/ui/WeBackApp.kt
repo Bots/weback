@@ -86,6 +86,7 @@ import dev.bots.weback.core.MatchResult
 import dev.bots.weback.core.PixelGuidance
 import dev.bots.weback.core.PixelSupport
 import dev.bots.weback.core.Profile
+import dev.bots.weback.core.SelinuxMode
 import dev.bots.weback.core.ProfileCatalog
 import dev.bots.weback.core.ProfileCatalogCodec
 import dev.bots.weback.core.ProfileMatcher
@@ -453,6 +454,44 @@ fun WeBackApp() {
             }.start()
         }
     }
+    var selinuxMode by remember { mutableStateOf<SelinuxMode.Mode?>(null) }
+    var selinuxBusy by remember { mutableStateOf(false) }
+    var selinuxMessage by remember { mutableStateOf("") }
+    val querySelinux: () -> Unit = {
+        Thread {
+            val result = runCatching { ShizukuTransport().exec(SelinuxMode.QUERY_COMMAND, 10_000) }.getOrNull()
+            selinuxMode = if (result != null && !result.timedOut && result.exitCode == 0) {
+                SelinuxMode.parse(result.stdout)
+            } else {
+                SelinuxMode.Mode.UNKNOWN
+            }
+        }.start()
+    }
+    LaunchedEffect(rootLive) {
+        if (rootLive) querySelinux()
+    }
+    val setSelinux: (SelinuxMode.Mode) -> Unit = { mode ->
+        if (!selinuxBusy) {
+            selinuxBusy = true
+            selinuxMessage = ""
+            Thread {
+                val result = runCatching { ShizukuTransport().exec(SelinuxMode.setCommand(mode), 10_000) }.getOrNull()
+                selinuxMessage = when {
+                    result == null -> "setenforce failed to start"
+                    result.timedOut -> "setenforce timed out"
+                    result.exitCode == 0 -> "SELinux is now ${mode.name.lowercase()}."
+                    else -> "setenforce exit ${result.exitCode}: ${result.stderr.trim()}"
+                }
+                val check = runCatching { ShizukuTransport().exec(SelinuxMode.QUERY_COMMAND, 10_000) }.getOrNull()
+                selinuxMode = if (check != null && !check.timedOut && check.exitCode == 0) {
+                    SelinuxMode.parse(check.stdout)
+                } else {
+                    SelinuxMode.Mode.UNKNOWN
+                }
+                selinuxBusy = false
+            }.start()
+        }
+    }
     val rebootPhone: () -> Unit = {
         rebootMessage = "Requesting reboot..."
         Thread {
@@ -639,6 +678,13 @@ fun WeBackApp() {
                                 message = fwMessage,
                                 shizukuGranted = shizukuState == ShizukuState.GRANTED,
                                 onToggle = setFwDisabled,
+                            )
+                            SelinuxCard(
+                                mode = selinuxMode,
+                                busy = selinuxBusy,
+                                message = selinuxMessage,
+                                rootLive = rootLive,
+                                onSet = setSelinux,
                             )
                             pixelGuidance?.let {
                                 PixelCard(it)
@@ -1108,6 +1154,73 @@ private fun FirmwareUpdatesCard(
                     "the phone stops nagging about firmware updates. The block is normal " +
                     "Android package state: it survives reboots and does not need root to " +
                     "stay on. Turn it back on any time to check for updates again.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelinuxCard(
+    mode: SelinuxMode.Mode?,
+    busy: Boolean,
+    message: String,
+    rootLive: Boolean,
+    onSet: (SelinuxMode.Mode) -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, Color(0x18FFFFFF), RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("SELinux mode", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        when {
+                            !rootLive -> "Needs a live root session to change."
+                            mode == null -> "Checking SELinux mode..."
+                            mode == SelinuxMode.Mode.UNKNOWN -> "Could not read SELinux mode."
+                            mode == SelinuxMode.Mode.PERMISSIVE -> "Permissive. Policy violations are logged, not blocked."
+                            else -> "Enforcing. Policy violations are blocked."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (message.isNotEmpty()) {
+                        Text(
+                            message,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = Mint,
+                        )
+                    }
+                }
+                Switch(
+                    checked = mode == SelinuxMode.Mode.PERMISSIVE,
+                    onCheckedChange = { permissive ->
+                        onSet(if (permissive) SelinuxMode.Mode.PERMISSIVE else SelinuxMode.Mode.ENFORCING)
+                    },
+                    enabled = rootLive && !busy && mode != null && mode != SelinuxMode.Mode.UNKNOWN,
+                )
+            }
+            Text("IN PLAIN ENGLISH", style = MaterialTheme.typography.labelSmall, color = Sky)
+            Text(
+                "SELinux is Android's security referee. The root session runs with it " +
+                    "permissive (referee watches but does not blow the whistle). Flip this " +
+                    "on to switch back to enforcing without rebooting, or off to go " +
+                    "permissive again. The mode resets on reboot either way.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
