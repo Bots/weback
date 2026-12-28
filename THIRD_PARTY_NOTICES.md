@@ -25,14 +25,16 @@ listed below. Keep this file and the license texts in `licenses/` when redistrib
 
 Shipped binaries and their provenance:
 
-- `assets/ksu-ko/android*-kernelsu.ko` (8 GKI builds, Android 12-17): built from the OneSU
-  KernelSU fork, https://github.com/jonrazta89/OneSU-Manager (GPL-3.0). Manager-reported
-  module version at import: `samsung-v3.3.1-32794-05098c6b-1-g8ee03be8` (32795-6). The exact
-  upstream commit was not recorded when the binaries were staged (repo commit `0e15b71`);
-  the upstream tree carries the kernel module source (`kernel/`, `uapi/`) and the build
-  script (`build-ksu-all.sh`).
-- `assets/99491_ksu_module.bin` and `assets/99491_ksu_module_6.1.bin`: 99491 exploit-path
-  modules, same OneSU source, patched per `poc/99491/patches/onesu-rkp-far-jump.patch`.
+- `assets/ksu-ko/android*-kernelsu.ko` (8 GKI builds, Android 12-17): rebuilt from the OneSU
+  KernelSU fork, https://github.com/jonrazta89/OneSU-Manager (GPL-3.0), commit `191e8c92496a`
+  (2026-12-28), using the per-KMI DDK images (`ghcr.io/ylarod/ddk-min:<KMI>-20261202`) with
+  default build flags and the default manager-signature pin. Vermaics match the previously
+  shipped builds except android17-6.18 (upstream DDK moved 6.18.32 -> 6.18.65).
+- `assets/99491_ksu_module.bin` and `assets/99491_ksu_6.1.bin`: upstream OneSU release
+  binaries (module versions 32794 / 32795), kept as shipped. The 99491 engine
+  (`99491_engine`, built from https://github.com/jonrazta89/1Root-S26,
+  `poc/99491/src/endgame_s26u.c`) hard-pins these exact hashes, so engine and module
+  must stay a matched pair.
 
 SHA-256 pins: 99491 module `0a45fdd0e95a3bbf7776a6e404dfd4d736590ed6ef9e3b817696802839215ec2`
 (6.12/6.6) and `00a4cd9a77cd3ad7089739baf646328f2b3e4e6a750aa72715f5631b2e81a6d2` (6.1).
