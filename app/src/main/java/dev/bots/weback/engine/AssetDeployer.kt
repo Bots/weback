@@ -51,7 +51,7 @@ object AssetDeployer {
             "rm -rf $tmp && mkdir -p $tmp && unzip -o '$apk' $zipPaths -d $tmp >/dev/null 2>&1 && " +
                 "mkdir -p $dir && " + move + " && " +
                 "chmod 755 $dir/*.sh 2>/dev/null; " +
-                "for f in 99491_engine magicroot uid0 libmagicroot.so; do [ -f \"$dir/\$f\" ] && chmod 755 \"$dir/\$f\"; done; " +
+                "for f in 99491_engine magicroot uid0 ksu_regrant libmagicroot.so; do [ -f \"$dir/\$f\" ] && chmod 755 \"$dir/\$f\"; done; " +
                 "rm -rf $tmp; " +
                 "cd $dir && command -v sha256sum >/dev/null && sha256sum $quoted"
         val stage = transport.exec(cmd, 60_000)

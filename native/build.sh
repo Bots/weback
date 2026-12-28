@@ -36,6 +36,10 @@ echo "CC uid0"
 "$CC" -O2 -g0 -s -fPIE -pie -pthread -Wall -Wextra -Wno-unused-parameter \
     -Wl,-z,max-page-size=16384 -o "$OUT/uid0" "$HERE/uid0.c"
 
+echo "CC ksu_regrant"
+"$CC" -O2 -g0 -s -fPIE -pie -pthread -Wall -Wextra -Wno-unused-parameter \
+    -Wl,-z,max-page-size=16384 -o "$OUT/ksu_regrant" "$HERE/ksu_regrant.c"
+
 echo "CC 99491 engine"
 CFLAGS99491="-O2 -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -I$HERE"
 "$CC" $CFLAGS99491 -c "$HERE/exp99491.c" -o "$OBJ/exp99491.o"
@@ -44,14 +48,15 @@ CFLAGS99491="-O2 -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -I$HER
 "$CC" -O2 -static -s -o "$OUT/99491_engine" \
     "$OBJ/exp99491.o" "$OBJ/hold99491.o" "$OBJ/endgame99491.o" "$OBJ/ksu_endgame.o" "$OBJ/ko_patch.o"
 
-chmod 755 "$OUT/magicroot" "$OUT/uid0" "$OUT/99491_engine"
-echo "built $OUT/libmagicroot.so, $OUT/magicroot, $OUT/uid0, $OUT/99491_engine"
+chmod 755 "$OUT/magicroot" "$OUT/uid0" "$OUT/ksu_regrant" "$OUT/99491_engine"
+echo "built $OUT/libmagicroot.so, $OUT/magicroot, $OUT/uid0, $OUT/ksu_regrant, $OUT/99491_engine"
 
 if [ "${1:-}" = "--install" ]; then
     cp "$OUT/libmagicroot.so" "$ROOT/assets/libmagicroot.so"
     cp "$OUT/magicroot" "$ROOT/assets/magicroot"
     cp "$OUT/uid0" "$ROOT/assets/uid0"
+    cp "$OUT/ksu_regrant" "$ROOT/assets/ksu_regrant"
     cp "$OUT/99491_engine" "$ROOT/assets/99491_engine"
-    chmod 755 "$ROOT/assets/magicroot" "$ROOT/assets/uid0" "$ROOT/assets/99491_engine"
+    chmod 755 "$ROOT/assets/magicroot" "$ROOT/assets/uid0" "$ROOT/assets/ksu_regrant" "$ROOT/assets/99491_engine"
     echo "installed into assets/; run python3 scripts/gen_manifest.py"
 fi

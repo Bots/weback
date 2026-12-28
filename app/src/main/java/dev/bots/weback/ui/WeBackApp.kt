@@ -94,6 +94,7 @@ import dev.bots.weback.data.Ledger
 import dev.bots.weback.data.RemoteData
 import dev.bots.weback.device.DeviceSnapshot
 import dev.bots.weback.device.DeviceSnapshotReader
+import dev.bots.weback.engine.AppGrants
 import dev.bots.weback.engine.RootRunner
 import dev.bots.weback.framework.DeviceTarget
 import dev.bots.weback.framework.GitHubSource
@@ -494,6 +495,25 @@ fun WeBackApp() {
             }.start()
         }
     }
+    var grantBusy by remember { mutableStateOf(false) }
+    var grantSummary by remember { mutableStateOf<String?>(null) }
+    var grantMessage by remember { mutableStateOf("") }
+    val reapplyGrants: () -> Unit = {
+        if (!grantBusy) {
+            grantBusy = true
+            grantMessage = ""
+            Thread {
+                val out = runCatching { AppGrants.reapply(context, ShizukuTransport()) }
+                    .getOrElse { "error: $it" }
+                val parsed = AppGrants.parse(out)
+                grantSummary = parsed.summary()
+                if (parsed.fatal != null) {
+                    grantMessage = out.trim().takeLast(400)
+                }
+                grantBusy = false
+            }.start()
+        }
+    }
     val rebootPhone: () -> Unit = {
         rebootMessage = "Requesting reboot..."
         Thread {
@@ -687,6 +707,13 @@ fun WeBackApp() {
                                 message = selinuxMessage,
                                 rootLive = rootLive,
                                 onSet = setSelinux,
+                            )
+                            AppGrantsCard(
+                                busy = grantBusy,
+                                summary = grantSummary,
+                                message = grantMessage,
+                                rootLive = rootLive,
+                                onReapply = reapplyGrants,
                             )
                             pixelGuidance?.let {
                                 PixelCard(it)
@@ -1273,6 +1300,63 @@ private fun SelinuxCard(
 }
 
 @Composable
+private fun AppGrantsCard(
+    busy: Boolean,
+    summary: String?,
+    message: String,
+    rootLive: Boolean,
+    onReapply: () -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, Color(0x18FFFFFF), RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("App root grants", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                when {
+                    !rootLive -> "Needs a live root session. Tap ROOT NOW first."
+                    summary == null -> "Apps can lose root after a soft reboot. Re-apply the saved grants."
+                    else -> summary
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (message.isNotEmpty()) {
+                Text(
+                    message,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = Mint,
+                )
+            }
+            Button(
+                onClick = onReapply,
+                enabled = rootLive && !busy,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text(if (busy) "Re-applying..." else "Re-apply app grants")
+            }
+            Text("IN PLAIN ENGLISH", style = MaterialTheme.typography.labelSmall, color = Sky)
+            Text(
+                "After a soft reboot, apps that had root can lose it until they are " +
+                    "granted again. This replays the saved grant list so you do not " +
+                    "have to open the KernelSU manager and toggle each app by hand.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
 private fun DisclaimerModal(onAgree: () -> Unit) {
     AlertDialog(
         onDismissRequest = {},
@@ -1820,8 +1904,8 @@ private fun NextStepsCard(
             } else {
                 "Tap Verify root, or run su -c id in a terminal."
             },
-            "App grants" to "After a soft reboot, apps lose root until re-granted. " +
-                "Open the KernelSU manager Superuser list and re-enable apps that need root.",
+            "App grants" to "After a soft reboot, apps lose root until they are re-granted. " +
+                "Tap Re-apply app grants, or re-enable apps in the KernelSU manager Superuser list.",
             "Share evidence" to "Tap Share log and keep the output.",
             "Reboot note" to "Root is not persistent. After reboot, run ROOT NOW again.",
         )

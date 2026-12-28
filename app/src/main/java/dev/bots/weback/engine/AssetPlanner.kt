@@ -14,6 +14,7 @@ object AssetPlanner {
         "clean.sh",
         "verify_module.sh",
         "module-hashes.txt",
+        "ksu_regrant",
     )
 
     private val KMI = Regex("""^(\d+)\.(\d+)\.\d+.*-android(\d+)""")
