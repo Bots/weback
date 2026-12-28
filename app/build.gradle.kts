@@ -12,7 +12,7 @@ android {
         applicationId = "dev.bots.weback"
         minSdk = 30
         targetSdk = 37
-        versionCode = 8
+        versionCode = 3
         versionName = "0.2.3"
     }
 
