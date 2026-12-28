@@ -72,4 +72,33 @@ class AppGrantsTest {
         assertNull(r.fatal)
         assertFalse(r.ok)
     }
+
+    @Test
+    fun `parses a successful snapshot`() {
+        val out = """
+            [ksu] manager appid=10357
+            SNAPSHOT_TOTAL=2
+            SNAPSHOT_DONE
+        """.trimIndent()
+        val r = AppGrants.parseSnapshot(out)
+        assertEquals(2, r.total)
+        assertNull(r.fatal)
+        assertTrue(r.ok)
+    }
+
+    @Test
+    fun `parses snapshot failure`() {
+        val r = AppGrants.parseSnapshot("SNAPSHOT_FAIL=no_manager\n")
+        assertEquals(0, r.total)
+        assertEquals("no_manager", r.fatal)
+        assertFalse(r.ok)
+    }
+
+    @Test
+    fun `parses empty snapshot output`() {
+        val r = AppGrants.parseSnapshot("")
+        assertEquals(0, r.total)
+        assertNull(r.fatal)
+        assertFalse(r.ok)
+    }
 }

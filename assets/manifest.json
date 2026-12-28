@@ -673,8 +673,8 @@
     },
     {
       "path": "ksu_regrant",
-      "sha256": "d3991e9a77790baf6fb1ce92af90085a77654a1178eb9cb649f333ddfaf734dc",
-      "size": 7304
+      "sha256": "07a3ccf8b522fafacee7310184d13ccceb04241fd621a87d87f909d014531e57",
+      "size": 9136
     },
     {
       "path": "ledger.json",

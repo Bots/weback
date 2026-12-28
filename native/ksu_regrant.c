@@ -1,29 +1,36 @@
 /*
  * ksu_regrant: re-apply KernelSU app root grants after a soft reboot.
  *
- * After `ksud soft-reboot` the KernelSU module stays loaded but the
- * in-kernel uid policy is empty; /data/adb/ksu/.allowlist (the module's
- * own persistent copy) is intact and nothing replays it (ksud in this
- * setup has no allowlist code).  The KernelSU manager fixes a grant by
- * re-issuing KSU_IOCTL_SET_APP_PROFILE; this helper does the same from a
- * root shell:
+ * After a soft reboot the in-kernel uid policy is gone and the module's
+ * own persistent copy at /data/adb/ksu/.allowlist may not exist at all
+ * (forks like the OneSU samsung build never write it).  So the helper
+ * works from a snapshot WeBack takes itself, while root is still live:
  *
- *   1. obtain a KSU driver fd (reboot-magic hook, same as the endgame
- *      GRANT_ROOT path; /dev/ksu as a fallback for forks that expose it)
- *   2. read every struct app_profile record from /data/adb/ksu/.allowlist
- *   3. drop to the manager appid (SET_APP_PROFILE is manager-only in the
- *      KernelSU supercall permission model; is_manager() is a pure uid
- *      check) and issue SET_APP_PROFILE for each record
+ *   ksu_regrant --snapshot
+ *     1. obtain a KSU driver fd (reboot-magic hook, same as the endgame
+ *        GRANT_ROOT path; /dev/ksu as a fallback for forks that expose it)
+ *     2. enumerate granted uids with KSU_IOCTL_GET_ALLOW_LIST
+ *     3. read each uid's struct app_profile with GET_APP_PROFILE (drop to
+ *        the manager appid: the ioctl is manager-only in the KernelSU
+ *        supercall permission model; is_manager() is a pure uid check)
+ *     4. write the allow_su records to SNAPSHOT_PATH
+ *
+ *   ksu_regrant          (re-apply)
+ *     1. load the snapshot; fall back to /data/adb/ksu/.allowlist for
+ *        setups where the module does persist it
+ *     2. drop to the manager appid and issue SET_APP_PROFILE per record
  *
  * Run as root (uid 0), e.g. `su -c /data/local/tmp/weback/assets/ksu_regrant`.
  *
  * Protocol (parsed by the app):
- *   GRANT_TOTAL=<n>          records read from the allowlist
+ *   SNAPSHOT_TOTAL=<n>       profiles saved by --snapshot
+ *   SNAPSHOT_FAIL=<reason>   fatal: no driver fd / io / no manager
+ *   GRANT_TOTAL=<n>          records loaded for re-apply
  *   GRANT_APPLIED=<uid>      one line per successful set
  *   GRANT_FAILED=<uid>:<rc>  one line per failure
  *   GRANT_VERIFIED=<uid>     UID_GRANTED_ROOT confirms the grant
  *   GRANT_DONE applied=<m> failed=<k>
- *   GRANT_FAIL=<reason>      fatal: no driver fd / bad allowlist
+ *   GRANT_FAIL=<reason>      fatal: no driver fd / corrupt source
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -33,6 +40,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -118,6 +126,13 @@ struct ksu_report_event_cmd {
     uint32_t event;
 };
 #define KSU_IOCTL_REPORT_EVENT ((KSU_IOC_WRITE << 30) | (3u) | (('K' & 0xffu) << 8))
+/* Deprecated cmd 6 layout (still what the loaded modules implement). */
+struct ksu_get_allow_list_cmd {
+    uint32_t uids[128];
+    uint32_t count;
+    uint8_t allow;
+};
+#define KSU_IOCTL_GET_ALLOW_LIST KSU_IOC(KSU_IOC_RDWR, 6, sizeof(struct ksu_get_allow_list_cmd))
 struct ksu_uid_granted_root_cmd {
     uint32_t uid;
     uint8_t granted;
@@ -127,6 +142,10 @@ struct ksu_get_manager_appid_cmd {
     uint32_t appid;
 };
 #define KSU_IOCTL_GET_MANAGER_APPID KSU_IOC(KSU_IOC_READ, 10, 0)
+struct ksu_get_app_profile_cmd {
+    struct app_profile profile;
+};
+#define KSU_IOCTL_GET_APP_PROFILE KSU_IOC(KSU_IOC_RDWR, 11, sizeof(struct ksu_get_app_profile_cmd))
 struct ksu_set_app_profile_cmd {
     struct app_profile profile;
 };
@@ -140,10 +159,20 @@ struct ksu_set_app_profile_cmd {
 /* Pre-v4 records (no root_profile.flags); the kernel migrates on load. */
 #define APP_PROFILE_SIZE_PRE_V4 776
 
+/* WeBack snapshot: u32 magic, u32 version, u32 count, N app_profile. */
+#ifndef RootRunner_WORK
+#define RootRunner_WORK "/data/local/tmp/weback"
+#endif
+#define SNAPSHOT_PATH RootRunner_WORK "/grants.bin"
+#define SNAPSHOT_MAGIC 0x57424752u /* "WBGR" */
+#define SNAPSHOT_VERSION 1u
+
 #define KSU_INSTALL_MAGIC1 0xdeadbeefu
 #define KSU_INSTALL_MAGIC2 0xcafebabeu
 
 #define KSU_INVALID_APPID 0xffffffffu
+
+#define SNAPSHOT_MAX 256
 
 /* ------------------------------------------------------------------- main */
 
@@ -159,6 +188,29 @@ static int ksu_driver_fd(void)
         return fd;
     fd = open("/dev/ksu", O_RDWR | O_CLOEXEC);
     return fd;
+}
+
+/* Drop to the manager identity for the manager-only ioctls.  Returns the
+ * manager appid or 0 when there is none / the drop failed. */
+static uint32_t become_manager(int fd, int verbose)
+{
+    struct ksu_get_manager_appid_cmd mgr = { 0, };
+
+    if (ioctl(fd, KSU_IOCTL_GET_MANAGER_APPID, &mgr) != 0 ||
+        mgr.appid == KSU_INVALID_APPID || mgr.appid == 0)
+        return 0;
+    if (verbose)
+        printf("[ksu] manager appid=%u\n", mgr.appid);
+    /* SET/GET_APP_PROFILE are manager-only; is_manager() compares
+     * current_uid() % 100000, so borrow the manager identity for the
+     * ioctls (keep saved root to restore afterwards). */
+    if (setresuid(mgr.appid, mgr.appid, 0) != 0) {
+        if (verbose)
+            printf("[ksu] setresuid(%u) failed errno=%d; trying as root\n",
+                   mgr.appid, errno);
+        return 0;
+    }
+    return mgr.appid;
 }
 
 static int read_allowlist(struct app_profile **out, size_t *out_n)
@@ -226,18 +278,158 @@ static int read_allowlist(struct app_profile **out, size_t *out_n)
     return 0;
 }
 
-int main(void)
+static int snapshot_write(const struct app_profile *p, size_t n)
+{
+    char tmp[] = SNAPSHOT_PATH ".tmp";
+    FILE *f = fopen(tmp, "wb");
+    uint32_t hdr[3] = { SNAPSHOT_MAGIC, SNAPSHOT_VERSION, (uint32_t)n };
+    size_t i;
+
+    if (!f)
+        return -1;
+    if (fwrite(hdr, sizeof(hdr), 1, f) != 1) {
+        fclose(f);
+        unlink(tmp);
+        return -1;
+    }
+    for (i = 0; i < n; i++) {
+        if (fwrite(&p[i], sizeof(p[i]), 1, f) != 1) {
+            fclose(f);
+            unlink(tmp);
+            return -1;
+        }
+    }
+    if (fclose(f) != 0 || rename(tmp, SNAPSHOT_PATH) != 0) {
+        unlink(tmp);
+        return -1;
+    }
+    return 0;
+}
+
+static int snapshot_run(void)
+{
+    struct ksu_get_allow_list_cmd list = { .allow = 1 };
+    struct app_profile *profiles;
+    int fd, have_mgr = 0, i, n = 0;
+
+    fd = ksu_driver_fd();
+    if (fd < 0) {
+        printf("SNAPSHOT_FAIL=no_driver\n");
+        fflush(stdout);
+        return 1;
+    }
+    if (become_manager(fd, 1) != 0)
+        have_mgr = 1;
+    if (!have_mgr) {
+        printf("SNAPSHOT_FAIL=no_manager\n");
+        fflush(stdout);
+        close(fd);
+        return 1;
+    }
+    if (ioctl(fd, KSU_IOCTL_GET_ALLOW_LIST, &list) != 0) {
+        printf("SNAPSHOT_FAIL=allow_list errno=%d\n", errno);
+        fflush(stdout);
+        (void)setresuid(0, 0, 0);
+        close(fd);
+        return 1;
+    }
+    profiles = calloc(list.count ? list.count : 1, sizeof(*profiles));
+    if (!profiles) {
+        printf("SNAPSHOT_FAIL=oom\n");
+        fflush(stdout);
+        (void)setresuid(0, 0, 0);
+        close(fd);
+        return 1;
+    }
+    for (i = 0; i < (int)list.count && n < SNAPSHOT_MAX; i++) {
+        struct ksu_get_app_profile_cmd cmd;
+
+        memset(&cmd, 0, sizeof(cmd));
+        cmd.profile.curr_uid = (int32_t)list.uids[i];
+        if (ioctl(fd, KSU_IOCTL_GET_APP_PROFILE, &cmd) != 0)
+            continue;
+        if (!cmd.profile.allow_su)
+            continue;
+        cmd.profile.version = KSU_APP_PROFILE_VER;
+        profiles[n++] = cmd.profile;
+    }
+    (void)setresuid(0, 0, 0);
+    close(fd);
+    if (snapshot_write(profiles, (size_t)n) != 0) {
+        printf("SNAPSHOT_FAIL=write errno=%d\n", errno);
+        fflush(stdout);
+        free(profiles);
+        return 1;
+    }
+    printf("SNAPSHOT_TOTAL=%d\n", n);
+    printf("SNAPSHOT_DONE\n");
+    fflush(stdout);
+    free(profiles);
+    return 0;
+}
+
+/* Load profiles to replay: the WeBack snapshot first, the module's own
+ * .allowlist as a fallback for forks that maintain it.  *src says which. */
+static int load_profiles(struct app_profile **out, size_t *out_n, const char **src)
+{
+    FILE *f = fopen(SNAPSHOT_PATH, "rb");
+    uint32_t magic = 0, version = 0, count = 0, i;
+    struct app_profile *profiles;
+
+    *src = NULL;
+    *out = NULL;
+    *out_n = 0;
+    if (f) {
+        if (fread(&magic, sizeof(magic), 1, f) == 1 && magic == SNAPSHOT_MAGIC &&
+            fread(&version, sizeof(version), 1, f) == 1 && version == SNAPSHOT_VERSION &&
+            fread(&count, sizeof(count), 1, f) == 1) {
+            if (count > 0) {
+                profiles = calloc(count, sizeof(*profiles));
+                if (profiles) {
+                    for (i = 0; i < count; i++) {
+                        if (fread(&profiles[i], sizeof(*profiles), 1, f) != 1)
+                            break;
+                    }
+                    if (i == count) {
+                        *out = profiles;
+                        *out_n = count;
+                        *src = "snapshot";
+                    } else {
+                        free(profiles);
+                    }
+                }
+            } else {
+                *src = "snapshot";
+            }
+        }
+        fclose(f);
+        if (*src)
+            return 0;
+        /* Corrupt snapshot: fall through to the module allowlist. */
+    }
+    if (read_allowlist(out, out_n) == 0) {
+        *src = "allowlist";
+        return 0;
+    }
+    return -1;
+}
+
+int main(int argc, char **argv)
 {
     struct app_profile *profiles = NULL;
     size_t n = 0, i;
-    struct ksu_get_manager_appid_cmd mgr = { 0, };
-    int fd, have_mgr = 0, applied = 0, failed = 0;
+    const char *src = NULL;
+    int fd, applied = 0, failed = 0;
 
-    if (read_allowlist(&profiles, &n) != 0) {
+    if (argc > 1 && strcmp(argv[1], "--snapshot") == 0)
+        return snapshot_run();
+
+    if (load_profiles(&profiles, &n, &src) != 0) {
         printf("GRANT_FAIL=allowlist\n");
         fflush(stdout);
         return 1;
     }
+    printf("GRANT_SOURCE=%s\n", src);
     printf("GRANT_TOTAL=%zu\n", n);
     fflush(stdout);
 
@@ -257,19 +449,8 @@ int main(void)
         (void)ioctl(fd, KSU_IOCTL_REPORT_EVENT, &ev);
     }
 
-    if (ioctl(fd, KSU_IOCTL_GET_MANAGER_APPID, &mgr) == 0 &&
-        mgr.appid != KSU_INVALID_APPID && mgr.appid != 0) {
-        have_mgr = 1;
-        printf("[ksu] manager appid=%u\n", mgr.appid);
-        /* SET_APP_PROFILE is manager-only; is_manager() compares
-         * current_uid() % 100000, so borrow the manager identity for the
-         * ioctls (keep saved root to restore afterwards). */
-        if (setresuid(mgr.appid, mgr.appid, 0) != 0) {
-            printf("[ksu] setresuid(%u) failed errno=%d; trying as root\n",
-                   mgr.appid, errno);
-            have_mgr = 0;
-        }
-    }
+    /* Manager identity borrowed for the loop; restored after it. */
+    (void)become_manager(fd, 1);
 
     for (i = 0; i < n; i++) {
         struct ksu_set_app_profile_cmd cmd;
@@ -291,8 +472,7 @@ int main(void)
         }
         fflush(stdout);
     }
-    if (have_mgr)
-        (void)setresuid(0, 0, 0);
+    (void)setresuid(0, 0, 0);
     close(fd);
     free(profiles);
     printf("GRANT_DONE applied=%d failed=%d\n", applied, failed);

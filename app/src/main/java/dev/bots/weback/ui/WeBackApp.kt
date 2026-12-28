@@ -514,6 +514,26 @@ fun WeBackApp() {
             }.start()
         }
     }
+    // Snapshot the live grants as soon as root comes up, so a later
+    // soft reboot has something to replay (the module's own allowlist
+    // file does not exist on every fork).
+    var grantSnapshotNote by remember { mutableStateOf<String?>(null) }
+    var snapshottedForSession by remember { mutableStateOf(false) }
+    LaunchedEffect(rootLive) {
+        if (rootLive && !snapshottedForSession) {
+            snapshottedForSession = true
+            val out = runCatching { AppGrants.snapshot(context, ShizukuTransport()) }
+                .getOrElse { "error: $it" }
+            val parsed = AppGrants.parseSnapshot(out)
+            grantSnapshotNote = when {
+                parsed.fatal != null -> "Grant snapshot failed: ${parsed.fatal}."
+                parsed.total == 0 -> "No app grants to save yet."
+                else -> "Saved ${parsed.total} grant(s)."
+            }
+        } else if (!rootLive) {
+            snapshottedForSession = false
+        }
+    }
     val rebootPhone: () -> Unit = {
         rebootMessage = "Requesting reboot..."
         Thread {
@@ -712,6 +732,7 @@ fun WeBackApp() {
                                 busy = grantBusy,
                                 summary = grantSummary,
                                 message = grantMessage,
+                                snapshotNote = grantSnapshotNote,
                                 rootLive = rootLive,
                                 onReapply = reapplyGrants,
                             )
@@ -1304,6 +1325,7 @@ private fun AppGrantsCard(
     busy: Boolean,
     summary: String?,
     message: String,
+    snapshotNote: String?,
     rootLive: Boolean,
     onReapply: () -> Unit,
 ) {
@@ -1328,6 +1350,13 @@ private fun AppGrantsCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (snapshotNote != null) {
+                Text(
+                    snapshotNote,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (message.isNotEmpty()) {
                 Text(
                     message,
