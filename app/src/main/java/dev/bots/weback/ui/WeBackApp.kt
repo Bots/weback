@@ -514,14 +514,14 @@ fun WeBackApp() {
             }.start()
         }
     }
-    // Snapshot the live grants as soon as root comes up, so a later
-    // soft reboot has something to replay (the module's own allowlist
-    // file does not exist on every fork).
+    // Snapshot the live grants while root is up, so a later soft reboot
+    // has something to replay. Disabled by default: on some forks
+    // (OneSU samsung) the module's GET_APP_PROFILE handler panics the
+    // kernel for uids without allowlist entries.
     var grantSnapshotNote by remember { mutableStateOf<String?>(null) }
-    var snapshottedForSession by remember { mutableStateOf(false) }
-    LaunchedEffect(rootLive) {
-        if (rootLive && !snapshottedForSession) {
-            snapshottedForSession = true
+    val snapshotEnabled = prefs.getBoolean("grant_snapshot_enabled", false)
+    LaunchedEffect(rootLive, snapshotEnabled) {
+        while (rootLive && snapshotEnabled) {
             val out = runCatching { AppGrants.snapshot(context, ShizukuTransport()) }
                 .getOrElse { "error: $it" }
             val parsed = AppGrants.parseSnapshot(out)
@@ -530,8 +530,7 @@ fun WeBackApp() {
                 parsed.total == 0 -> "No app grants to save yet."
                 else -> "Saved ${parsed.total} grant(s)."
             }
-        } else if (!rootLive) {
-            snapshottedForSession = false
+            delay(30_000)
         }
     }
     val rebootPhone: () -> Unit = {

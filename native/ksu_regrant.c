@@ -39,6 +39,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -126,13 +127,22 @@ struct ksu_report_event_cmd {
     uint32_t event;
 };
 #define KSU_IOCTL_REPORT_EVENT ((KSU_IOC_WRITE << 30) | (3u) | (('K' & 0xffu) << 8))
-/* Deprecated cmd 6 layout (still what the loaded modules implement). */
+/* Deprecated cmd 6 layout: the handler writes uids[0..127] at offset 0
+ * and the u32 count at offset 512; the ioctl number carries size 0. */
 struct ksu_get_allow_list_cmd {
     uint32_t uids[128];
     uint32_t count;
     uint8_t allow;
 };
-#define KSU_IOCTL_GET_ALLOW_LIST KSU_IOC(KSU_IOC_RDWR, 6, sizeof(struct ksu_get_allow_list_cmd))
+#define KSU_IOCTL_GET_ALLOW_LIST KSU_IOC(KSU_IOC_RDWR, 6, 0)
+/* New cmd 6 layout: 4-byte header (count, total_count) followed by the
+ * uid array; the ioctl number carries the header size (4). */
+struct ksu_new_get_allow_list_cmd {
+    uint16_t count;
+    uint16_t total_count;
+    uint32_t uids[128];
+};
+#define KSU_IOCTL_NEW_GET_ALLOW_LIST KSU_IOC(KSU_IOC_RDWR, 6, 4)
 struct ksu_uid_granted_root_cmd {
     uint32_t uid;
     uint8_t granted;
@@ -306,11 +316,63 @@ static int snapshot_write(const struct app_profile *p, size_t n)
     return 0;
 }
 
+/* Candidate uids to probe: every installed package plus shell.  The
+ * GET_ALLOW_LIST ioctls are avoided on purpose: this fork's cmd 6
+ * handler ramdumped the kernel (seen twice on device). */
+#define PACKAGES_LIST "/data/system/packages.list"
+
+static int collect_candidate_uids(uint32_t *uids, int max)
+{
+    FILE *f = fopen(PACKAGES_LIST, "r");
+    char line[512];
+    int n = 0;
+
+    if (n < max)
+        uids[n++] = 2000; /* shell: granted by ROOT NOW */
+    if (!f)
+        return n;
+    while (n < max && fgets(line, sizeof(line), f)) {
+        char *sp = strchr(line, ' ');
+        char *end;
+        long uid;
+
+        if (!sp)
+            continue;
+        uid = strtol(sp + 1, &end, 10);
+        if (end == sp + 1 || uid <= 0 || uid > 99999)
+            continue;
+        /* one entry per appid: skip duplicates of an already-listed uid */
+        {
+            int dup = 0, k;
+
+            for (k = 0; k < n; k++) {
+                if ((int)(uids[k] % 100000) == (int)(uid % 100000)) {
+                    dup = 1;
+                    break;
+                }
+            }
+            if (dup)
+                continue;
+        }
+        uids[n++] = (uint32_t)uid;
+    }
+    fclose(f);
+    return n;
+}
+
 static int snapshot_run(void)
 {
-    struct ksu_get_allow_list_cmd list = { .allow = 1 };
     struct app_profile *profiles;
-    int fd, have_mgr = 0, i, n = 0;
+    uint32_t *uids;
+    int fd, have_mgr = 0, i, total = 0, n = 0;
+
+    /* Step trace goes to stdout; run redirected to a file so a kernel
+     * panic mid-ioctl still leaves the last completed step on disk. */
+#define SNAPSHOT_STEP(s)                \
+    do {                                \
+        printf("SNAPSHOT_STEP=%s\n", s);\
+        fflush(stdout);                 \
+    } while (0)
 
     fd = ksu_driver_fd();
     if (fd < 0) {
@@ -318,6 +380,7 @@ static int snapshot_run(void)
         fflush(stdout);
         return 1;
     }
+    SNAPSHOT_STEP("fd");
     if (become_manager(fd, 1) != 0)
         have_mgr = 1;
     if (!have_mgr) {
@@ -326,46 +389,53 @@ static int snapshot_run(void)
         close(fd);
         return 1;
     }
-    if (ioctl(fd, KSU_IOCTL_GET_ALLOW_LIST, &list) != 0) {
-        printf("SNAPSHOT_FAIL=allow_list errno=%d\n", errno);
-        fflush(stdout);
-        (void)setresuid(0, 0, 0);
-        close(fd);
-        return 1;
-    }
-    profiles = calloc(list.count ? list.count : 1, sizeof(*profiles));
-    if (!profiles) {
+    SNAPSHOT_STEP("manager");
+    uids = calloc(SNAPSHOT_MAX, sizeof(*uids));
+    profiles = calloc(SNAPSHOT_MAX, sizeof(*profiles));
+    if (!uids || !profiles) {
         printf("SNAPSHOT_FAIL=oom\n");
         fflush(stdout);
+        free(uids);
+        free(profiles);
         (void)setresuid(0, 0, 0);
         close(fd);
         return 1;
     }
-    for (i = 0; i < (int)list.count && n < SNAPSHOT_MAX; i++) {
+    total = collect_candidate_uids(uids, SNAPSHOT_MAX);
+    printf("SNAPSHOT_UIDS=%d\n", total);
+    fflush(stdout);
+    SNAPSHOT_STEP("candidates");
+    for (i = 0; i < total; i++) {
         struct ksu_get_app_profile_cmd cmd;
 
         memset(&cmd, 0, sizeof(cmd));
-        cmd.profile.curr_uid = (int32_t)list.uids[i];
+        cmd.profile.curr_uid = (int32_t)uids[i];
         if (ioctl(fd, KSU_IOCTL_GET_APP_PROFILE, &cmd) != 0)
             continue;
         if (!cmd.profile.allow_su)
             continue;
         cmd.profile.version = KSU_APP_PROFILE_VER;
         profiles[n++] = cmd.profile;
+        printf("SNAPSHOT_PROFILE=%u\n", uids[i]);
+        fflush(stdout);
     }
     (void)setresuid(0, 0, 0);
     close(fd);
+    SNAPSHOT_STEP("read_profiles");
     if (snapshot_write(profiles, (size_t)n) != 0) {
         printf("SNAPSHOT_FAIL=write errno=%d\n", errno);
         fflush(stdout);
+        free(uids);
         free(profiles);
         return 1;
     }
     printf("SNAPSHOT_TOTAL=%d\n", n);
     printf("SNAPSHOT_DONE\n");
     fflush(stdout);
+    free(uids);
     free(profiles);
     return 0;
+#undef SNAPSHOT_STEP
 }
 
 /* Load profiles to replay: the WeBack snapshot first, the module's own
@@ -420,6 +490,12 @@ int main(int argc, char **argv)
     size_t n = 0, i;
     const char *src = NULL;
     int fd, applied = 0, failed = 0;
+
+    /* Serialize against the app's periodic snapshot: two concurrent
+     * runs in the module's allowlist code are not worth the risk. */
+    int lock = open(SNAPSHOT_PATH ".lock", O_CREAT | O_RDWR | O_CLOEXEC, 0600);
+    if (lock >= 0)
+        (void)flock(lock, LOCK_EX);
 
     if (argc > 1 && strcmp(argv[1], "--snapshot") == 0)
         return snapshot_run();
