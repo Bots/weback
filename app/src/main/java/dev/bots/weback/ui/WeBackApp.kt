@@ -86,7 +86,7 @@ import dev.bots.weback.core.LedgerCodec
 import dev.bots.weback.core.LedgerEntry
 import dev.bots.weback.core.LedgerMerger
 import dev.bots.weback.core.MatchResult
-import dev.bots.weback.core.PixelGuidance
+import dev.bots.weback.core.FlashGuidance
 import dev.bots.weback.core.PixelSupport
 import dev.bots.weback.core.Profile
 import dev.bots.weback.core.SelinuxMode
@@ -263,20 +263,21 @@ fun WeBackApp() {
             .sortedBy { it.model }
             .distinctBy { "${it.model}|${it.kernelRelease}|${it.method}" }
     }
-    val shouldWorkModels = remember(catalog, selectedMethod, verifiedPhones) {
+    val shouldWorkProfiles = remember(catalog, selectedMethod, verifiedPhones) {
         (catalog?.profiles.orEmpty())
             .filter { p -> p.methods.isEmpty() || selectedMethod in p.methods }
-            .flatMap { p -> p.models.ifEmpty { listOf(p.id) } }
-            .filter { m -> verifiedPhones.none { v -> v.model == m } }
-            .distinct()
-            .sorted()
+            .filter { p ->
+                val models = p.models.ifEmpty { listOf(p.id) }
+                models.any { m -> verifiedPhones.none { v -> v.model == m } }
+            }
+            .sortedBy { it.family ?: "zzz${it.id}" }
     }
     val managers = remember { ManagerDetector.installed(context) }
     var shizukuState by remember {
         mutableStateOf(ShizukuGate.state())
     }
     var pixelGuidance by remember {
-        mutableStateOf<PixelGuidance?>(null)
+        mutableStateOf<FlashGuidance?>(null)
     }
     val currentBootId = remember {
         runCatching { File("/proc/sys/kernel/random/boot_id").readText().trim() }.getOrNull()
@@ -759,7 +760,7 @@ fun WeBackApp() {
                             }
                             WorksOnCard(
                                 phones = verifiedPhones,
-                                shouldWorkModels = shouldWorkModels,
+                                shouldWorkProfiles = shouldWorkProfiles,
                                 methodCatalog = methodCatalog,
                                 deviceModel = device.model,
                                 deviceKernel = device.kernelRelease,
@@ -2091,18 +2092,19 @@ private fun DiagnosticsCard(
 
 
 @Composable
-private fun PixelCard(guidance: PixelGuidance) {
+private fun PixelCard(guidance: FlashGuidance) {
     SectionCard(
-        "Pixel",
+        guidance.oem,
         subtitle = "Unlocked bootloader: permanent root, no exploit",
-        badge = "PIXEL",
+        badge = "FLASHABLE",
         badgeColor = Mint,
     ) {
         guidance.steps.forEachIndexed { index, (title, detail) ->
             NumberedStep(index + 1, title, detail)
         }
         Text(
-            "Flashed root survives reboots. Want the exploit path instead? Help us add a Pixel profile. See docs/EXPANSION.md in the repo.",
+            "Flashed root survives reboots. Want the exploit path instead? Help us add " +
+                "a profile for this device. See docs/EXPANSION.md in the repo.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -2391,7 +2393,7 @@ private fun WelcomeCard(
 @Composable
 private fun WorksOnCard(
     phones: List<LedgerEntry>,
-    shouldWorkModels: List<String>,
+    shouldWorkProfiles: List<Profile>,
     methodCatalog: MethodCatalog,
     deviceModel: String,
     deviceKernel: String,
@@ -2469,7 +2471,10 @@ private fun WorksOnCard(
                 }
             }
         }
-        if (shouldWorkModels.isNotEmpty()) {
+        if (shouldWorkProfiles.isNotEmpty()) {
+            val totalModels = shouldWorkProfiles.sumOf { p ->
+                if (p.models.isEmpty()) 1 else p.models.size
+            }
             Text(
                 "SHOULD WORK (UNVERIFIED)",
                 style = MaterialTheme.typography.labelSmall,
@@ -2478,20 +2483,63 @@ private fun WorksOnCard(
                 modifier = Modifier.padding(top = 4.dp),
             )
             Text(
-                "We have a recipe for these phones, but nobody has confirmed root " +
+                "$totalModels builds across ${shouldWorkProfiles.size} kernel profiles. " +
+                    "We have a recipe for these phones, but nobody has confirmed root " +
                     "on hardware yet. Expect the same warnings as any first run.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                shouldWorkModels.forEach { model ->
-                    StatusPill(model, Amber)
+            val groups = shouldWorkProfiles
+                .groupBy { p -> p.family?.trim().takeUnless { f -> f.isNullOrEmpty() } ?: "Other" }
+                .toSortedMap()
+            groups.forEach { (family, profiles) ->
+                val count = profiles.sumOf { p -> if (p.models.isEmpty()) 1 else p.models.size }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        family,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "$count build" + if (count == 1) "" else "s",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    profiles
+                        .flatMap { p -> p.models.ifEmpty { listOf(p.id) } }
+                        .distinct()
+                        .sorted()
+                        .forEach { model ->
+                            Text(
+                                model,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Amber,
+                                modifier = Modifier
+                                    .background(Color(0x14F5B74A), RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
                 }
             }
         }
+        Text(
+            "Pixel or another phone with an unlockable bootloader? You do not need " +
+                "this list at all: root flashes straight from fastboot, no exploit.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 10.dp),
+        )
     }
 }
 
