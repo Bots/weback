@@ -335,17 +335,29 @@ next action.
   `e538379e`: `su -c id` -> `uid=0(root) ... context=u:r:ksu:s0`, `/proc/modules` shows
   `kernelsu ... Live`, SELinux Enforcing; debug APK installed and launched on SM-S948U.
   Record verified flags only after real evidence.
-- T6.5 (open) App-grant persistence across soft reboot. Verified on SM-S948U (2026-12-23):
-  after `ksud soft-reboot`, kernel-side root grants for app uids are lost (Root Checker
-  uid 10357 and WeBack uid 10451 both failed `su` with ENOENT; the su path hook only
-  rewrites for granted uids). The on-disk `/data/adb/ksu/.allowlist` still lists the uids
-  but nothing re-syncs it (ksud has no allowlist code; restarting the manager does not
-  help). Re-toggling the app in the KernelSU manager Superuser list restores the grant
-  immediately (kernel sets the app's root profile; dmesg shows `KDP cred install`).
-  WeBack's own ROOT CHECK is unaffected (it runs `su` through Shizuku as shell uid 2000,
-  which is always allowed). Fix direction: after a soft reboot, re-apply root profiles
-  for previously granted uids (manager ioctl from a root process, or document the manual
-  re-grant). The UI shows an "App grants" next step after a rooted run.
+- T6.5 (implemented, device verification pending) App-grant persistence across soft
+  reboot. Verified on SM-S948U (2026-12-23): after `ksud soft-reboot`, kernel-side root
+  grants for app uids are lost (Root Checker uid 10357 and WeBack uid 10451 both failed
+  `su` with ENOENT; the su path hook only rewrites for granted uids). The on-disk
+  `/data/adb/ksu/.allowlist` still lists the uids but nothing re-syncs it (ksud has no
+  allowlist code; restarting the manager does not help). Re-toggling the app in the
+  KernelSU manager Superuser list restores the grant immediately (kernel sets the app's
+  root profile; dmesg shows `KDP cred install`). WeBack's own ROOT CHECK is unaffected
+  (it runs `su` through Shizuku as shell uid 2000, which is always allowed).
+  Fix landed: `native/ksu_regrant` (run as root via su) reads the module's own
+  `/data/adb/ksu/.allowlist` (u32 magic 0x7f4b5355, u32 version, N x struct
+  app_profile; v2/v3 records migrated like the kernel loader does) and re-issues the
+  manager's KSU_IOCTL_SET_APP_PROFILE for every record over a KSU driver fd (reboot
+  magic hook, `/dev/ksu` fallback). SET_APP_PROFILE is manager-only in the KernelSU
+  supercall permission model, but is_manager() is a pure uid check, so the helper
+  borrows the manager identity: KSU_IOCTL_GET_MANAGER_APPID (root-allowed), then
+  setresuid to that appid for the ioctls. Also issues REPORT_EVENT(EVENT_POST_FS_DATA)
+  first as a no-op belt-and-braces for forks whose post-fs-data hook reloads the
+  allowlist. Protocol lines GRANT_TOTAL/APPLIED/FAILED/VERIFIED/DONE/FAIL are parsed by
+  `AppGrants.parse` (JVM-tested); the Root tab has an "App root grants" card with a
+  Re-apply button (visible once root is live), and the helper stages with every run
+  (AssetPlanner COMMON). Remaining: verify on SM-S948U after a real soft reboot that
+  re-applied grants let a previously granted app run `su` (dmesg `KDP cred install`).
 - T6.6 (landed) Pixel support with unlocked bootloaders. An unlocked Pixel needs no
   exploit: the app reads ro.boot.flash.locked / ro.boot.verifiedbootstate through
   Shizuku and, for an unlocked Pixel, shows a Pixel card with the flash path (patch

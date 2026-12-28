@@ -633,43 +633,48 @@
     },
     {
       "path": "ksu-ko/android12-5.10_kernelsu.ko",
-      "sha256": "31ff8541e11c665f1c3cc40253d5f7d77aef3b4d393f5740f9de78e13f74810a",
-      "size": 460416
+      "sha256": "93420cf5c563f77fb0b799d5d8cd54d6412c6258f07ebbe40234dc3dc214ff42",
+      "size": 499040
     },
     {
       "path": "ksu-ko/android13-5.10_kernelsu.ko",
-      "sha256": "8230e526f71343aae11114e8685597fa910c35c6dc6f5fa99cf8b499e49e0889",
-      "size": 455080
+      "sha256": "a6d037b53130967c826b80f8a0183b7a3aebb6463ec0537bb38d3b195ebb8739",
+      "size": 493936
     },
     {
       "path": "ksu-ko/android13-5.15_kernelsu.ko",
-      "sha256": "2f3b7a1b87541738159c489934734a0be8656b59de59c2cebebe4dd9fbf6684d",
-      "size": 485752
+      "sha256": "9f9e517964592563e3434a3426afd08fa541ab814a317def34d0b4ffe2629c5f",
+      "size": 525584
     },
     {
       "path": "ksu-ko/android14-5.15_kernelsu.ko",
-      "sha256": "d51bcc65ecd4455ae5637992fb40674b5a5967ddd7f8efa2db6715d056f9b626",
-      "size": 590176
+      "sha256": "1a3a97c895bc649b8151bec78b946a8e791af7921d7a78871f1b3fcc428eb9d6",
+      "size": 642264
     },
     {
       "path": "ksu-ko/android14-6.1_kernelsu.ko",
-      "sha256": "d0f9bd26dd987c8978311d4ec6b71d6b1ec8c19b2e412bfd9ee6580c89d2bbae",
-      "size": 488856
+      "sha256": "287d05f72f1499bd6f7846fa44970b2905f2d74060f8b0c60c60f79aaceeac33",
+      "size": 518864
     },
     {
       "path": "ksu-ko/android15-6.6_kernelsu.ko",
-      "sha256": "57788c6955d1a4ba8c31dbc32eb8b37fbe21cc99d3ec26699ec6365344848fc5",
-      "size": 397664
+      "sha256": "1feed5d1588c26a2dbd0509572221d7ce4ed325b11a6f651e3036967ebdfdd36",
+      "size": 420816
     },
     {
       "path": "ksu-ko/android16-6.12_kernelsu.ko",
-      "sha256": "88dfa46395894a77bce9faeb617546a602f6b415c919c6253ffe7c8e5946ff85",
-      "size": 472256
+      "sha256": "d1b90feb3cbd00379d1cf29a696b85adcdc5ba6b8153a625a8c9c66858457361",
+      "size": 507248
     },
     {
       "path": "ksu-ko/android17-6.18_kernelsu.ko",
-      "sha256": "066f7d0989e2cacb9c07e0a3625baa2736b6e76e76b8f2c45224870644ecb3ab",
-      "size": 447072
+      "sha256": "f9e539b1cad3956d7ee9ceac395c487525fedaf201cc55224b17060f8a7c8720",
+      "size": 470768
+    },
+    {
+      "path": "ksu_regrant",
+      "sha256": "abe92fc898b142ffb7de6518460070e9828333d7d9d38fc30452a7d8398634fe",
+      "size": 10064
     },
     {
       "path": "ledger.json",
@@ -693,7 +698,7 @@
     },
     {
       "path": "module-hashes.txt",
-      "sha256": "546adaae8ba8304c7a0371b365cf223ee6c629cc8cc6bfb8ddcf6e240dad4354",
+      "sha256": "c3ebcf908c2e18eca7ac89bef6b2eab52d7bb3223a47a9d4e1954a3fb1fa2e13",
       "size": 976
     },
     {
