@@ -30,9 +30,10 @@ class PixelTest {
     fun guidanceOnlyForUnlockedPixels() {
         val ok = PixelSupport.guidance("Pixel 7", "google", "0", "orange")
         assertEquals("Pixel 7", ok?.model)
+        assertEquals("Pixel", ok?.oem)
         assertEquals(4, ok?.steps?.size)
         assertNull(PixelSupport.guidance("Pixel 7", "google", "1", "green"))
-        assertNull(PixelSupport.guidance("SM-S948U", "samsung", "0", "orange"))
+        assertNull(PixelSupport.guidance("SM-S948U", "samsung", "1", "green"))
     }
 
     @Test
@@ -41,5 +42,25 @@ class PixelTest {
         val text = steps.joinToString(" ") { it.first + " " + it.second }
         assertTrue("init_boot" in text)
         assertTrue("fastboot flash init_boot" in text)
+    }
+
+    @Test
+    fun otherUnlockableBrandsGetGenericGuidance() {
+        val oneplus = PixelSupport.guidance("CPH2551", "OnePlus", "0", "orange")
+        assertEquals("OnePlus", oneplus?.oem)
+        assertEquals(4, oneplus?.steps?.size)
+        val text = oneplus?.steps.orEmpty().joinToString(" ") { it.first + " " + it.second }
+        assertTrue("init_boot.img" in text)
+        assertTrue("fastboot" in text)
+
+        val moto = PixelSupport.guidance("moto g play", "motorola", null, "orange")
+        assertEquals("Motorola", moto?.oem)
+        assertEquals(4, moto?.steps?.size)
+    }
+
+    @Test
+    fun lockedNonPixelGetsNothing() {
+        assertNull(PixelSupport.guidance("CPH2551", "OnePlus", "1", "green"))
+        assertNull(PixelSupport.guidance(null, "google", "0", "orange"))
     }
 }

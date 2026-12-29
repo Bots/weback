@@ -86,7 +86,7 @@ import dev.bots.weback.core.LedgerCodec
 import dev.bots.weback.core.LedgerEntry
 import dev.bots.weback.core.LedgerMerger
 import dev.bots.weback.core.MatchResult
-import dev.bots.weback.core.PixelGuidance
+import dev.bots.weback.core.FlashGuidance
 import dev.bots.weback.core.PixelSupport
 import dev.bots.weback.core.Profile
 import dev.bots.weback.core.SelinuxMode
@@ -263,20 +263,21 @@ fun WeBackApp() {
             .sortedBy { it.model }
             .distinctBy { "${it.model}|${it.kernelRelease}|${it.method}" }
     }
-    val shouldWorkModels = remember(catalog, selectedMethod, verifiedPhones) {
+    val shouldWorkProfiles = remember(catalog, selectedMethod, verifiedPhones) {
         (catalog?.profiles.orEmpty())
             .filter { p -> p.methods.isEmpty() || selectedMethod in p.methods }
-            .flatMap { p -> p.models.ifEmpty { listOf(p.id) } }
-            .filter { m -> verifiedPhones.none { v -> v.model == m } }
-            .distinct()
-            .sorted()
+            .filter { p ->
+                val models = p.models.ifEmpty { listOf(p.id) }
+                models.any { m -> verifiedPhones.none { v -> v.model == m } }
+            }
+            .sortedBy { it.family ?: "zzz${it.id}" }
     }
     val managers = remember { ManagerDetector.installed(context) }
     var shizukuState by remember {
         mutableStateOf(ShizukuGate.state())
     }
     var pixelGuidance by remember {
-        mutableStateOf<PixelGuidance?>(null)
+        mutableStateOf<FlashGuidance?>(null)
     }
     val currentBootId = remember {
         runCatching { File("/proc/sys/kernel/random/boot_id").readText().trim() }.getOrNull()
@@ -759,7 +760,7 @@ fun WeBackApp() {
                             }
                             WorksOnCard(
                                 phones = verifiedPhones,
-                                shouldWorkModels = shouldWorkModels,
+                                shouldWorkProfiles = shouldWorkProfiles,
                                 methodCatalog = methodCatalog,
                                 deviceModel = device.model,
                                 deviceKernel = device.kernelRelease,
@@ -775,7 +776,18 @@ fun WeBackApp() {
                                 onShare = { shareLedger(context, allLedgerEntries) },
                                 latestLocal = ledger.latestLocal(),
                                 onShareResult = {
-                                    shareResult(context, ledger.latestLocal(), device, methodCatalog)
+                                    val local = ledger.latestLocal()
+                                    val flashEntry = if (local == null && rootLive) LedgerEntry(
+                                        model = device.model,
+                                        device = device.device,
+                                        kernelRelease = device.kernelRelease,
+                                        method = "flash",
+                                        outcome = "rooted",
+                                        timestamp = System.currentTimeMillis() / 1000,
+                                        note = "Rooted via unlocked bootloader flash " +
+                                            "(KernelSU manager), no exploit run",
+                                    ) else null
+                                    shareResult(context, local ?: flashEntry, device, methodCatalog)
                                 },
                             )
                             PlainEnglish(
@@ -2091,18 +2103,19 @@ private fun DiagnosticsCard(
 
 
 @Composable
-private fun PixelCard(guidance: PixelGuidance) {
+private fun PixelCard(guidance: FlashGuidance) {
     SectionCard(
-        "Pixel",
+        guidance.oem,
         subtitle = "Unlocked bootloader: permanent root, no exploit",
-        badge = "PIXEL",
+        badge = "FLASHABLE",
         badgeColor = Mint,
     ) {
         guidance.steps.forEachIndexed { index, (title, detail) ->
             NumberedStep(index + 1, title, detail)
         }
         Text(
-            "Flashed root survives reboots. Want the exploit path instead? Help us add a Pixel profile. See docs/EXPANSION.md in the repo.",
+            "Flashed root survives reboots. Want the exploit path instead? Help us add " +
+                "a profile for this device. See docs/EXPANSION.md in the repo.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -2391,7 +2404,7 @@ private fun WelcomeCard(
 @Composable
 private fun WorksOnCard(
     phones: List<LedgerEntry>,
-    shouldWorkModels: List<String>,
+    shouldWorkProfiles: List<Profile>,
     methodCatalog: MethodCatalog,
     deviceModel: String,
     deviceKernel: String,
@@ -2424,9 +2437,7 @@ private fun WorksOnCard(
                 }.thenByDescending { it.model == deviceModel }.thenBy { it.model }
             )
             sorted.forEach { entry ->
-                val spec = methodCatalog.methods.firstOrNull { it.id == entry.method }
-                val methodLine = spec?.let { listOfNotNull(it.label, it.cve).joinToString(" ") }
-                    ?: entry.method
+                val methodLine = methodLabel(entry.method, methodCatalog)
                 val thisPhone = entry.model == deviceModel &&
                     entry.kernelRelease == deviceKernel
                 val sameModel = entry.model == deviceModel
@@ -2469,26 +2480,155 @@ private fun WorksOnCard(
                 }
             }
         }
-        if (shouldWorkModels.isNotEmpty()) {
+        val recipeHere = shouldWorkProfiles.any { p ->
+            p.release == deviceKernel ||
+                p.models.any { m -> m.equals(deviceModel, ignoreCase = true) }
+        }
+        if (recipeHere && phones.none { it.model == deviceModel && it.kernelRelease == deviceKernel }) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0x14F5B74A), RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Your phone has a recipe.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "Nobody has confirmed root on this exact build yet. " +
+                            "Run it and be the first.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                StatusPill("SHOULD WORK", Amber)
+            }
+        }
+        if (shouldWorkProfiles.isNotEmpty()) {
+            val totalModels = shouldWorkProfiles.sumOf { p ->
+                if (p.models.isEmpty()) 1 else p.models.size
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                StatBlock("${phones.size}", "verified on hardware")
+                StatBlock("$totalModels", "recipes ready")
+                StatBlock(
+                    "${shouldWorkProfiles.groupBy { it.family }.size}",
+                    "device families",
+                )
+            }
+            val groups = shouldWorkProfiles
+                .groupBy { p -> p.family?.trim().takeUnless { f -> f.isNullOrEmpty() } ?: "Other" }
+                .toSortedMap()
+            groups.forEach { (family, profiles) ->
+                val models = profiles
+                    .flatMap { p -> p.models.ifEmpty { listOf(p.id) } }
+                    .distinct()
+                    .sorted()
+                val mine = profiles.any { p ->
+                    p.release == deviceKernel ||
+                        p.models.any { m -> m.equals(deviceModel, ignoreCase = true) }
+                }
+                FamilySection(
+                    family = family,
+                    count = models.size,
+                    models = models,
+                    startOpen = mine,
+                )
+            }
+        }
+        Text(
+            "Pixel or another phone with an unlockable bootloader? You do not need " +
+                "this list at all: root flashes straight from fastboot, no exploit.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun StatBlock(number: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            number,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun FamilySection(
+    family: String,
+    count: Int,
+    models: List<String>,
+    startOpen: Boolean,
+) {
+    var open by remember { mutableStateOf(startOpen) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable { open = !open }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                "SHOULD WORK (UNVERIFIED)",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = Amber,
-                modifier = Modifier.padding(top = 4.dp),
+                family,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
             )
-            Text(
-                "We have a recipe for these phones, but nobody has confirmed root " +
-                    "on hardware yet. Expect the same warnings as any first run.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "$count build" + if (count == 1) "" else "s",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    if (open) "[-]" else "[+]",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+        AnimatedVisibility(visible = open) {
             FlowRow(
+                modifier = Modifier.padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                shouldWorkModels.forEach { model ->
-                    StatusPill(model, Amber)
+                models.forEach { model ->
+                    Text(
+                        model,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Amber,
+                        modifier = Modifier
+                            .background(Color(0x14F5B74A), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
                 }
             }
         }
@@ -2759,6 +2899,15 @@ private fun shareLog(context: Context, log: String) {
  * data repo, the single intake point for ledger promotion. The pasted block is
  * what a maintainer needs to promote the entry into ledger.json.
  */
+private fun methodLabel(methodId: String, methodCatalog: MethodCatalog): String {
+    val spec = methodCatalog.methods.firstOrNull { it.id == methodId }
+    if (spec != null) return listOfNotNull(spec.label, spec.cve).joinToString(" ")
+    return when (methodId) {
+        "flash" -> "Unlocked bootloader flash"
+        else -> methodId
+    }
+}
+
 private fun shareResult(
     context: Context,
     entry: LedgerEntry?,
@@ -2766,12 +2915,7 @@ private fun shareResult(
     methodCatalog: MethodCatalog,
 ) {
     val local = entry ?: return
-    val spec = methodCatalog.methods.firstOrNull { it.id == local.method }
-    val methodLine = if (spec == null) {
-        local.method
-    } else {
-        listOfNotNull(spec.label, spec.cve).joinToString(" ")
-    }
+    val methodLine = methodLabel(local.method, methodCatalog)
     val text = buildString {
         appendLine("WeBack root report")
         appendLine("Model: ${device.model} (${device.device})")
