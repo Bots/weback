@@ -11,6 +11,7 @@ object AssetPlanner {
         "run.sh",
         "run_99491.sh",
         "run_a55.sh",
+        "run_143466.sh",
         "clean.sh",
         "verify_module.sh",
         "module-hashes.txt",
@@ -34,6 +35,12 @@ object AssetPlanner {
             } else {
                 "99491_ksu_module.bin"
             }
+        } else if (spec.engineMode() == "143466") {
+            paths += "143466_engine"
+            paths += "endgame143466"
+            paths += "143466-profiles/${profile.id}-cve143466-profile.json"
+            kmi(profile.release)?.let { paths += "ksu-ko/${it}_kernelsu.ko" }
+            paths += "ko-syms-${profile.release}.txt"
         } else {
             paths += "magicroot"
             paths += "libmagicroot.so"
