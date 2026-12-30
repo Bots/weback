@@ -44,3 +44,4 @@ input/
 signing-key.pem
 *.pem
 !trust/signing-pub.pem
+cve-research/

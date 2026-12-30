@@ -96,6 +96,20 @@ object MethodRegistry {
             verified = true,
             evidence = "https://github.com/k-o-n-t-o-r/sm-s936b-cve-2026-98260",
         ),
+        MethodSpec(
+            id = "143466",
+            label = "IPV6_ADDRFORM stale pinet6 UAF",
+            cve = "CVE-2026-143466",
+            poc = "poc_143466",
+            runner = "run_143466.sh",
+            requiresProfile = true,
+            requiresSyms = true,
+            requiresModule = true,
+            moduleName = "ksu-ko",
+            notes = "S26U port. Overwrites modprobe_path and runs the KernelSU endgame as root.",
+            verified = false,
+            evidence = "https://github.com/AwesomeHyper/CVE-2026-143466",
+        ),
     )
 
     val catalog: MethodCatalog = MethodCatalog(methods)
