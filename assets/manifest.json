@@ -753,8 +753,8 @@
     },
     {
       "path": "profiles.json",
-      "sha256": "9b7d7ed3db485cb34a52c1d105022e9e9907f739ec90a5b252ffa93435646228",
-      "size": 32320
+      "sha256": "92e348ff2d5681105ba0c91214f517dbd2f66223cb0909750a03047598a6667a",
+      "size": 32338
     },
     {
       "path": "run.sh",
