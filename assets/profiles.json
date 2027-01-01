@@ -1136,6 +1136,36 @@
       "tablet": false
     },
     {
+      "id": "S741BXXS4AZL2",
+      "release": "6.6.127-android15-8-abogkiS741BXXS4AZL2-4k",
+      "version": null,
+      "models": [
+        "SM-S741B"
+      ],
+      "family": "S26 FE",
+      "android": "Android 17",
+      "oneui": "One UI 9.0",
+      "beta": null,
+      "verified": false,
+      "verifiedMethods": [],
+      "methods": [
+        "98260",
+        "99491",
+        "99491-s25",
+        "98260-s25"
+      ],
+      "syms": {
+        "99491": "syms/S741BXXS4AZL2.ko-syms.txt",
+        "98260": "syms/6.6.127-android15-8-abogkiS741BXXS4AZL2-4k.txt"
+      },
+      "module": {
+        "99491": "99491_ksu_module.bin",
+        "98260": "manager"
+      },
+      "note": null,
+      "tablet": false
+    },
+    {
       "id": "S741USQS4AZL3",
       "release": "6.6.127-android15-8-abogkiS741USQS4AZL3-4k",
       "version": null,
@@ -1154,8 +1184,7 @@
         "98260",
         "99491",
         "99491-s25",
-        "98260-s25",
-        "43284"
+        "98260-s25"
       ],
       "syms": {
         "99491": "syms/S741USQS4AZL3.ko-syms.txt",

@@ -132,7 +132,8 @@ private val Sky = Color(0xFF8AB4F8)
 private val Red = Color(0xFFFF7A7A)
 
 // Samsung builds that received the 2026-12-05 DirtyFrag fix-chain backport
-// (6.12.69 p84ec37b kernel wave, symbol-verified on S948BXXS7BZL3). The ESP
+// (symbol-verified on S948BXXS7BZL3 6.12.69 p84ec37b and S741BXXS4AZL2
+// 6.6.127: esp_input/esp6_input test SKBFL_SHARED_FRAG). The ESP
 // page-cache methods (43284/43503/99284) cannot work on these.
 private val DirtyFragPatchedProfiles = setOf(
     "S942USQS7BZL5",
@@ -142,6 +143,8 @@ private val DirtyFragPatchedProfiles = setOf(
     "S948USQS7BZL3",
     "S948USQS7BZL5",
     "S942BXXS7BZL3",
+    "S741USQS4AZL3",
+    "S741BXXS4AZL2",
 )
 
 /**
