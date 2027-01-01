@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WeBack status: verified devices and catalog</title>
+<meta name="description" content="Live verified-device status for WeBack, the open Android root framework. Rendered from the signed catalog and test ledger.">
+<style>
+  :root {
+    --bg0: #070B10; --bg1: #0B1622; --bg2: #101E30;
+    --mint: #7CFFB2; --amber: #F5B74A; --red: #FF7A7A; --sky: #8AB4F8;
+    --text: #D7E2EE; --dim: #7C8DA0; --line: #1C2C40;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: linear-gradient(180deg, var(--bg0), var(--bg1) 60%);
+    color: var(--text); min-height: 100vh;
+    font: 16px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+  a { color: var(--mint); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+  h1 { font-size: 26px; margin: 0; color: var(--mint); letter-spacing: 0.5px; }
+  h1 .caret { color: var(--dim); }
+  .sub { color: var(--dim); margin: 0 0 24px; }
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 28px; }
+  .stat {
+    background: var(--bg2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 18px; min-width: 130px;
+  }
+  .stat b { display: block; font-size: 26px; color: var(--mint); }
+  .stat span { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--dim); margin: 34px 0 12px; }
+  .card {
+    background: var(--bg2); border: 1px solid var(--line); border-radius: 10px;
+    margin-bottom: 10px; overflow: hidden;
+  }
+  .card .head {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 12px 16px; cursor: pointer; user-select: none;
+  }
+  .card .head:hover { background: #14243a; }
+  .family { font-weight: 600; }
+  .count { color: var(--dim); font-size: 13px; }
+  .rows { display: none; border-top: 1px solid var(--line); }
+  .card.open .rows { display: block; }
+  .card.open .head { border-bottom-color: var(--line); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 16px; vertical-align: top; }
+  th { color: var(--dim); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+  tr + tr td { border-top: 1px solid var(--line); }
+  code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; }
+  .pill {
+    display: inline-block; padding: 2px 9px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; letter-spacing: 1px;
+  }
+  .pill.v { background: rgba(124,255,178,0.12); color: var(--mint); border: 1px solid rgba(124,255,178,0.4); }
+  .pill.u { background: rgba(245,183,74,0.10); color: var(--amber); border: 1px solid rgba(245,183,74,0.35); }
+  .pill.m { background: rgba(138,180,248,0.10); color: var(--sky); border: 1px solid rgba(138,180,248,0.35); margin: 1px 2px 1px 0; }
+  .note { color: var(--dim); font-size: 13px; padding: 0 16px 12px; }
+  .err { color: var(--red); }
+  footer { margin-top: 44px; color: var(--dim); font-size: 13px; }
+  footer div { margin-bottom: 4px; }
+  .fresh { color: var(--dim); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="caret">&gt;</span> weback status</h1>
+    <span class="fresh" id="fresh"></span>
+  </header>
+  <p class="sub">Live from the signed catalog and test ledger. A device is <b>verified</b> only after a real run on that hardware produced root. Nothing here is a promise.</p>
+
+  <div class="stats" id="stats"></div>
+  <div id="content"><p class="sub">Loading catalog...</p></div>
+
+  <footer>
+    <div>App and source: <a href="https://github.com/Bots/weback">github.com/Bots/weback</a> (MIT)</div>
+    <div>Catalog, methods, ledger: <a href="https://github.com/Bots/weback-data">github.com/Bots/weback-data</a></div>
+    <div>Download: <a href="https://github.com/Bots/weback/releases/latest">latest release</a> (signed APK + SHA-256)</div>
+    <div id="sig"></div>
+  </footer>
+</div>
+
+<script>
+const BASE = "https://raw.githubusercontent.com/Bots/weback-data/main/";
+const LABEL = {
+  "98260": "CVE-2026-98260 POSIX timer",
+  "98260-a55": "98260 defex-aware",
+  "98260-s25": "98260 compat",
+  "99491": "CVE-2026-99491 Wacom HID",
+  "99491-s25": "99491 compat",
+  "143466": "CVE-2026-143466 ADDRFORM",
+  "43284": "CVE-2026-43284 DirtyFrag",
+  "flash": "Unlocked bootloader flash",
+};
+const label = id => LABEL[id] || id;
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function pill(text, cls) { const p = el("span", "pill " + cls, text); return p; }
+
+function methodPills(ids) {
+  const wrap = el("span");
+  (ids || []).forEach(id => wrap.appendChild(pill(label(id), "m")));
+  return wrap;
+}
+
+async function jget(name) {
+  const r = await fetch(BASE + name + "?t=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) throw new Error(name + " HTTP " + r.status);
+  return r.json();
+}
+
+function render(profiles, ledger) {
+  const models = new Set();
+  profiles.forEach(p => (p.models || []).forEach(m => models.add(m)));
+  const verified = profiles.filter(p => p.verified);
+  const vModels = new Set();
+  verified.forEach(p => (p.models || []).forEach(m => vModels.add(m)));
+
+  const stats = el("div", "stats");
+  [[profiles.length, "profiles"], [models.size, "models"],
+   [verified.length, "verified profiles"], [vModels.size, "verified models"]]
+    .forEach(([n, t]) => {
+      const s = el("div", "stat"); s.appendChild(el("b", "", String(n))); s.appendChild(el("span", "", t));
+      stats.appendChild(s);
+    });
+
+  const content = el("div");
+
+  // Verified profiles, grouped by family
+  content.appendChild(el("h2", "", "Verified on hardware"));
+  const byFamily = {};
+  verified.forEach(p => (byFamily[p.family || p.id] = byFamily[p.family || p.id] || []).push(p));
+  Object.keys(byFamily).sort().forEach(fam => {
+    const card = el("div", "card open");
+    const head = el("div", "head");
+    head.appendChild(el("span", "family", fam));
+    head.appendChild(el("span", "count", byFamily[fam].length + " build" + (byFamily[fam].length > 1 ? "s" : "")));
+    head.addEventListener("click", () => card.classList.toggle("open"));
+    card.appendChild(head);
+    const rows = el("div", "rows");
+    const t = el("table");
+    const thead = el("tr");
+    ["Model", "Build", "Kernel", "Verified methods"].forEach(h => thead.appendChild(el("th", "", h)));
+    t.appendChild(thead);
+    byFamily[fam].forEach(p => {
+      const tr = el("tr");
+      const tdM = el("td"); tdM.appendChild(el("span", "mono", (p.models || []).join(", ")));
+      tr.appendChild(tdM);
+      const tdId = el("td"); tdId.appendChild(el("code", "", p.id)); tr.appendChild(tdId);
+      tr.appendChild(el("td", "mono", p.release || ""));
+      const tdV = el("td"); tdV.appendChild(methodPills(p.verifiedMethods || [])); tr.appendChild(tdV);
+      t.appendChild(tr);
+    });
+    rows.appendChild(t);
+    card.appendChild(rows);
+    content.appendChild(card);
+  });
+
+  // Untested profiles, collapsed by family
+  content.appendChild(el("h2", "", "Ready but untested"));
+  content.appendChild(el("p", "note", "Profile and symbol table derived from public firmware, waiting on a device run. Own one? Install, ROOT NOW, post the log."));
+  const fams = {};
+  profiles.filter(p => !p.verified).forEach(p => (fams[p.family || p.id] = fams[p.family || p.id] || []).push(p));
+  Object.keys(fams).sort().forEach(fam => {
+    const card = el("div", "card");
+    const head = el("div", "head");
+    head.appendChild(el("span", "family", fam));
+    head.appendChild(el("span", "count", fams[fam].length + " build" + (fams[fam].length > 1 ? "s" : "")));
+    head.addEventListener("click", () => card.classList.toggle("open"));
+    card.appendChild(head);
+    const rows = el("div", "rows");
+    const t = el("table");
+    const thead = el("tr");
+    ["Build", "Kernel", "Methods"].forEach(h => thead.appendChild(el("th", "", h)));
+    t.appendChild(thead);
+    fams[fam].forEach(p => {
+      const tr = el("tr");
+      const tdId = el("td"); tdId.appendChild(el("code", "", p.id)); tr.appendChild(tdId);
+      tr.appendChild(el("td", "mono", p.release || ""));
+      const tdV = el("td"); tdV.appendChild(methodPills(p.methods || [])); tr.appendChild(tdV);
+      t.appendChild(tr);
+    });
+    rows.appendChild(t);
+    card.appendChild(rows);
+    content.appendChild(card);
+  });
+
+  // Community ledger
+  const entries = (ledger && ledger.entries) || [];
+  if (entries.length) {
+    content.appendChild(el("h2", "", "Community run reports"));
+    const card = el("div", "card open");
+    const rows = el("div", "rows");
+    const t = el("table");
+    const thead = el("tr");
+    ["Model", "Build", "Method", "Outcome", "When"].forEach(h => thead.appendChild(el("th", "", h)));
+    t.appendChild(thead);
+    entries.slice().reverse().forEach(e => {
+      const tr = el("tr");
+      tr.appendChild(el("td", "mono", e.model || ""));
+      tr.appendChild(el("td", "mono", e.profileId || ""));
+      tr.appendChild(el("td", "", label(e.method || "")));
+      const tdO = el("td");
+      tdO.appendChild(pill(e.verified ? "VERIFIED" : (e.outcome || "?").toUpperCase(), e.verified ? "v" : "u"));
+      tr.appendChild(tdO);
+      tr.appendChild(el("td", "", e.timestamp ? new Date(e.timestamp * 1000).toISOString().slice(0, 10) : ""));
+      t.appendChild(tr);
+    });
+    rows.appendChild(t);
+    card.appendChild(rows);
+    content.appendChild(card);
+  }
+
+  const root = document.getElementById("content");
+  root.innerHTML = "";
+  root.appendChild(stats);
+  root.appendChild(content);
+  document.getElementById("sig").textContent =
+    "Catalog signatures are verified by the app on every launch; this page renders the same signed data.";
+}
+
+(async () => {
+  try {
+    const [profilesData, ledger] = await Promise.all([jget("profiles.json"), jget("ledger.json")]);
+    const profiles = profilesData.profiles || profilesData;
+    render(profiles, ledger);
+    document.getElementById("fresh").textContent = "fetched " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  } catch (e) {
+    document.getElementById("content").innerHTML = '<p class="err">Could not load the catalog: ' + e.message + '</p>';
+  }
+})();
+</script>
+</body>
+</html>
