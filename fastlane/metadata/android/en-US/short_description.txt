@@ -1,0 +1,1 @@
+Open root framework: exploit temp root for Samsung, permanent root via flash.
