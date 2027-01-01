@@ -1136,8 +1136,10 @@
       "android": "Android 17",
       "oneui": "One UI 9.0",
       "beta": null,
-      "verified": false,
-      "verifiedMethods": [],
+      "verified": true,
+      "verifiedMethods": [
+        "99491"
+      ],
       "methods": [
         "98260",
         "99491",
