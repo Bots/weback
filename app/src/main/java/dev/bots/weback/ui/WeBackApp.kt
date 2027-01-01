@@ -231,7 +231,7 @@ fun WeBackApp() {
         MatchResult.Match(it, "manual pick")
     } ?: match
     val plannedMethods = remember(effectiveMatch, methodCatalog) {
-        when (effectiveMatch) {
+        val planned = when (effectiveMatch) {
             is MatchResult.Match -> RootFramework.plan(
                 effectiveMatch.profile.methods,
                 effectiveMatch.profile.verifiedMethods,
@@ -239,6 +239,10 @@ fun WeBackApp() {
             ).map { it.method.id }
             else -> methodCatalog.methods.map { it.id }
         }
+        // Universal shell-root methods run on any phone, so always offer them.
+        planned + methodCatalog.methods
+            .filter { it.isShellRoot() && it.id !in planned }
+            .map { it.id }
     }
     var selectedMethod by remember(plannedMethods) {
         mutableStateOf(plannedMethods.firstOrNull() ?: "99491")
@@ -341,9 +345,10 @@ fun WeBackApp() {
     )
     val preflightIssues = methodSpec?.let { RootFramework.preflight(target, it) }.orEmpty()
     val preflightClear = preflightIssues.isEmpty() && rootOutcome != TestOutcome.PARKED
+    val shellRoot = methodSpec?.isShellRoot() == true
     val canRun = verifiedBoot &&
-        profileId != null &&
-        managers.isNotEmpty() &&
+        (profileId != null || shellRoot) &&
+        (managers.isNotEmpty() || shellRoot) &&
         shizukuState == ShizukuState.GRANTED &&
         methodSpec?.verified == true &&
         preflightClear
@@ -357,14 +362,18 @@ fun WeBackApp() {
             "Start Shizuku, then request permission."
         shizukuState == ShizukuState.NOT_GRANTED ->
             "Tap Request Shizuku permission and allow it."
-        managers.isEmpty() -> "Install KernelSU or OneSU manager first."
-        profileId == null && pixelGuidance != null ->
+        managers.isEmpty() && !shellRoot -> "Install KernelSU or OneSU manager first."
+        profileId == null && pixelGuidance != null && !shellRoot ->
             "Pixel with unlocked bootloader: no exploit needed. Flash root from a PC, see the Pixel card."
+        profileId == null && shellRoot ->
+            "No profile for this phone yet. TEMP ROOT methods run on any device."
         profileId == null -> "No exact profile match. Do not run yet."
         methodSpec?.verified != true -> "Select a method with public evidence."
         rootOutcome == TestOutcome.PARKED -> "PARKED=1. Reboot the phone before another run."
         rootLive -> "Root is live. Verify with su -c id, then share the log."
-        rootOutcome == TestOutcome.ROOTED -> "Root done. Verify with su -c id, then share the log."
+        rootOutcome == TestOutcome.ROOTED && shellRoot ->
+            "Temp root is live. It is gone after reboot."
+        rootOutcome == TestOutcome.ROOTED -> "Root done. Verify with su -c id, then share the logs."
         rootOutcome == TestOutcome.FAILED -> "Failed. Open Details to read the reason and log."
         preflightIssues.isNotEmpty() ->
             "Blocked: ${preflightIssues.first()}. Fix it, then tap ROOT NOW."
@@ -701,6 +710,7 @@ fun WeBackApp() {
                                 canRun = canRun,
                                 running = rootRunning,
                                 rootLive = rootLive,
+                                shellRoot = shellRoot,
                                 shizukuState = shizukuState,
                                 managers = managers,
                                 rootOutcome = rootOutcome,
@@ -1484,6 +1494,7 @@ internal fun PrimaryActionCard(
     canRun: Boolean,
     running: Boolean,
     rootLive: Boolean,
+    shellRoot: Boolean,
     shizukuState: ShizukuState,
     managers: List<InstalledManager>,
     rootOutcome: TestOutcome,
@@ -1494,6 +1505,7 @@ internal fun PrimaryActionCard(
     onRoot: () -> Unit,
 ) {
     val parked = rootOutcome == TestOutcome.PARKED
+    val tempRootLive = shellRoot && rootOutcome == TestOutcome.ROOTED
     SectionCard(
         "Root",
         subtitle = "One tap",
@@ -1517,11 +1529,13 @@ internal fun PrimaryActionCard(
             StatusPill(
                 when {
                     rootLive -> "ROOT LIVE"
+                    tempRootLive -> "TEMP ROOT"
                     verifiedHere -> "VERIFIED"
                     else -> "UNTESTED"
                 },
                 when {
                     rootLive -> Mint
+                    tempRootLive -> Mint
                     verifiedHere -> Mint
                     else -> Amber
                 },
@@ -1578,8 +1592,13 @@ internal fun PrimaryActionCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = Amber,
             )
-            managers.isEmpty() -> Text(
+            managers.isEmpty() && !shellRoot -> Text(
                 "Install KernelSU or OneSU manager first.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Amber,
+            )
+            profileId == null && shellRoot -> Text(
+                "No profile for this phone yet. TEMP ROOT methods run on any device.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Amber,
             )
@@ -1605,6 +1624,30 @@ internal fun PrimaryActionCard(
                     fontWeight = FontWeight.Bold,
                     color = Mint,
                     modifier = Modifier.alpha(liveAlpha),
+                )
+            }
+            tempRootLive -> {
+                val blink = rememberInfiniteTransition(label = "tempLiveBlink")
+                val liveAlpha by blink.animateFloat(
+                    initialValue = 1f,
+                    targetValue = 0.35f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(700),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                    label = "tempLiveBlinkAlpha",
+                )
+                Text(
+                    "TEMP ROOT LIVE",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Mint,
+                    modifier = Modifier.alpha(liveAlpha),
+                )
+                Text(
+                    "uid 0 in shell context. No su, no manager. Gone after reboot.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Amber,
                 )
             }
             else -> {

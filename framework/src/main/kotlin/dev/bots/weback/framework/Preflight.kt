@@ -10,7 +10,9 @@ object Preflight {
         if (method.requiresModule && target.managerPackage == null) add("manager missing")
         if (!target.shizukuGranted) add("shizuku permission not granted")
         if (!target.selinuxEnforcing) add("selinux not enforcing")
-        if (!target.tracefsAvailable) add("tracefs unavailable")
-        if (!target.slabinfoReadable) add("slabinfo unreadable")
+        if (method.rootKind == "ksu") {
+            if (!target.tracefsAvailable) add("tracefs unavailable")
+            if (!target.slabinfoReadable) add("slabinfo unreadable")
+        }
     }
 }
