@@ -12,8 +12,8 @@ android {
         applicationId = "dev.bots.weback"
         minSdk = 30
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.2.3"
+        versionCode = 4
+        versionName = "0.2.4"
     }
 
     buildFeatures {
