@@ -12,6 +12,9 @@ object AssetPlanner {
         "run_99491.sh",
         "run_a55.sh",
         "run_143466.sh",
+        "run_43503.sh",
+        "run_99284.sh",
+        "run_43284.sh",
         "clean.sh",
         "verify_module.sh",
         "module-hashes.txt",
@@ -21,8 +24,23 @@ object AssetPlanner {
     private val KMI = Regex("""^(\d+)\.(\d+)\.\d+.*-android(\d+)""")
 
     fun plan(spec: MethodSpec?, profile: Profile?, manifest: AssetManifest): List<AssetEntry> {
-        if (spec == null || profile == null) return manifest.files.sortedBy { it.path }
         val byPath = manifest.byPath()
+        // Shell-root methods are universal: no profile, syms, or module, so they
+        // plan from a fixed asset list and never fall back to "deploy everything".
+        if (spec != null && spec.isShellRoot()) {
+            val paths = linkedSetOf<String>()
+            paths += COMMON
+            paths += "ipsec-setup.jar"
+            if (spec.engineMode() == "43503") {
+                paths += "exp43503"
+                paths += "dcshell"
+                paths += "dc_payload_core.bin"
+            } else if (spec.engineMode() == "99284") {
+                paths += "exp99284"
+            }
+            return paths.mapNotNull { byPath[it] }.sortedBy { it.path }
+        }
+        if (spec == null || profile == null) return manifest.files.sortedBy { it.path }
         val paths = linkedSetOf<String>()
         paths += COMMON
         if (spec.engineMode() == "99491") {

@@ -82,6 +82,16 @@
       "size": 655
     },
     {
+      "path": "99491-profiles/S741BXXS4AZL2.ko-syms.txt",
+      "sha256": "fb3d1719bbc39ebf8ec462060660e5c97a0cb136efaa61100be0f54a9c34d392",
+      "size": 8375
+    },
+    {
+      "path": "99491-profiles/S741BXXS4AZL2.profile",
+      "sha256": "33e626619292ed3364910454fa9d39eaf8ad8fbd18de467df59fc18b386080f1",
+      "size": 650
+    },
+    {
       "path": "99491-profiles/S741USQS4AZL3.ko-syms.txt",
       "sha256": "6a3ccf9220002e7b1046e4bcd016eab72079c53656ea1a1f49bdb0c7462bd990",
       "size": 8375
@@ -427,9 +437,34 @@
       "size": 929
     },
     {
+      "path": "dc_payload_core.bin",
+      "sha256": "588330a90670c919a527b04721bc22be4076e8c4ba50bc497f9f910cbb88b204",
+      "size": 816
+    },
+    {
+      "path": "dcshell",
+      "sha256": "f3d5382ffb10f65e030c79c27a52b4efb8c1a1cd0ad114a887aefbd9baad0744",
+      "size": 322584
+    },
+    {
       "path": "endgame143466",
       "sha256": "c4edeb619fbcebd5d845013872d705905702c4d82191686ee16dfa6193b4d3c6",
       "size": 448272
+    },
+    {
+      "path": "exp43503",
+      "sha256": "11deb3471df002f7f1d89079e634c3ae9ca1036f7e0e8e77fca183c7ca2bd4b6",
+      "size": 54824
+    },
+    {
+      "path": "exp99284",
+      "sha256": "468bb979f5e6cf9cb74ae9a92383fc7d3902942a0bf076dba6381bd7a04b301c",
+      "size": 35320
+    },
+    {
+      "path": "ipsec-setup.jar",
+      "sha256": "ec863e3162edeaabb94182c8092f3633d33f8f080b98bcda57df51498f0f30cf",
+      "size": 5173
     },
     {
       "path": "ko-syms-5.15.197-android13-3-34492332.txt",
@@ -708,8 +743,8 @@
     },
     {
       "path": "methods.json",
-      "sha256": "9f10669e11add542309583e82254885dd2dc510e57810e7ca73dbe3f312c3c99",
-      "size": 2864
+      "sha256": "cc8fe297891d8df6d9e7e737e13252f3d85a662191fe1c9d0f44acb3267d6236",
+      "size": 4530
     },
     {
       "path": "module-hashes.txt",
@@ -718,8 +753,8 @@
     },
     {
       "path": "profiles.json",
-      "sha256": "cf38a5a944cbb7658567d84ea3cc7ba884b92d6738e880fce1ec1014193647c4",
-      "size": 31106
+      "sha256": "92e348ff2d5681105ba0c91214f517dbd2f66223cb0909750a03047598a6667a",
+      "size": 32338
     },
     {
       "path": "run.sh",
@@ -730,6 +765,21 @@
       "path": "run_143466.sh",
       "sha256": "df40e2d9944dcd55b246f4f5cde61617ad188672b2990356ed8097f4046b1b63",
       "size": 4370
+    },
+    {
+      "path": "run_43284.sh",
+      "sha256": "c33c750ac34799cf4bdc8f7f8f7eb365d92238e7270e737cd05825412e6e4948",
+      "size": 710
+    },
+    {
+      "path": "run_43503.sh",
+      "sha256": "a55a7b4f7342219ed37160ec4564ac6f57040957469f41293357df9a325bae55",
+      "size": 3294
+    },
+    {
+      "path": "run_99284.sh",
+      "sha256": "03beaa1d707bbf49ae7c4aa12780d013141e102bf0fea3c69474b18fce515a16",
+      "size": 3278
     },
     {
       "path": "run_99491.sh",
@@ -877,6 +927,11 @@
       "size": 8804
     },
     {
+      "path": "syms/6.6.127-android15-8-abogkiS741BXXS4AZL2-4k.txt",
+      "sha256": "c5ce0609b6b2f24a987f9bd7ec158678445d2d92313a45279320d236ecf70309",
+      "size": 8808
+    },
+    {
       "path": "syms/6.6.127-android15-8-abogkiS741USQS4AZL3-4k.txt",
       "sha256": "62f0047b2bc0a765b6abcb960c7f928171f4e778a192e5be2a472b3162122cad",
       "size": 8808
@@ -935,6 +990,11 @@
       "path": "syms/F976BXXS5AZL5.ko-syms.txt",
       "sha256": "e7a321e331188ca799c3c37ca5064028bb1a22afe92976c3103bc16ebce9b845",
       "size": 8904
+    },
+    {
+      "path": "syms/S741BXXS4AZL2.ko-syms.txt",
+      "sha256": "fb3d1719bbc39ebf8ec462060660e5c97a0cb136efaa61100be0f54a9c34d392",
+      "size": 8375
     },
     {
       "path": "syms/S741USQS4AZL3.ko-syms.txt",

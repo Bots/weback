@@ -18,7 +18,8 @@
         "98260",
         "99491",
         "99491-s25",
-        "98260-s25"
+        "98260-s25",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S9110ZHS8GZK4.ko-syms.txt",
@@ -50,7 +51,8 @@
         "98260",
         "99491",
         "99491-s25",
-        "98260-s25"
+        "98260-s25",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S926BXXSJEZK1.ko-syms.txt",
@@ -81,7 +83,8 @@
       "methods": [
         "98260",
         "99491",
-        "98260-a55"
+        "98260-a55",
+        "43284"
       ],
       "syms": {
         "99491": "syms/SM-A556E.ko-syms.txt",
@@ -111,7 +114,8 @@
       ],
       "methods": [
         "98260",
-        "98260-a55"
+        "98260-a55",
+        "43284"
       ],
       "syms": {
         "98260": "syms/6.1.162-android14-11.txt"
@@ -139,7 +143,8 @@
         "98260",
         "99491",
         "99491-s25",
-        "98260-s25"
+        "98260-s25",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S921USQS6EZK1.ko-syms.txt",
@@ -169,7 +174,8 @@
         "98260",
         "99491",
         "99491-s25",
-        "98260-s25"
+        "98260-s25",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S921USQU6EZIF.ko-syms.txt",
@@ -199,7 +205,8 @@
         "98260",
         "99491",
         "99491-s25",
-        "98260-s25"
+        "98260-s25",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S928BXXS6EZK1.ko-syms.txt",
@@ -229,7 +236,8 @@
         "98260",
         "99491",
         "99491-s25",
-        "98260-s25"
+        "98260-s25",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S928BXXU6EZIF.ko-syms.txt",
@@ -257,7 +265,8 @@
       "verifiedMethods": [],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/X230XXS8CZL2.ko-syms.txt",
@@ -285,7 +294,8 @@
       "verifiedMethods": [],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/X920XXSBEZK3.ko-syms.txt",
@@ -312,7 +322,8 @@
       "verified": false,
       "verifiedMethods": [],
       "methods": [
-        "98260"
+        "98260",
+        "43284"
       ],
       "syms": {
         "98260": "syms/6.12.38-android16-5-gfde7767f6ef6-abogki481467632-4k.txt"
@@ -338,7 +349,8 @@
       "verifiedMethods": [],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/F971BXXS5AZL5.ko-syms.txt",
@@ -366,7 +378,8 @@
       "verifiedMethods": [],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/F971USQS5AZL7.ko-syms.txt",
@@ -396,7 +409,8 @@
       ],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/F976BXXS5AZL5.ko-syms.txt",
@@ -424,7 +438,8 @@
       "verifiedMethods": [],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/A165FXXSCEZL2.ko-syms.txt",
@@ -452,7 +467,8 @@
       "verifiedMethods": [],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/A245FXXSEGZK2.ko-syms.txt",
@@ -483,7 +499,8 @@
       ],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S942USQU7ZZLF.ko-syms.txt",
@@ -514,7 +531,8 @@
       ],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S947USQU7ZZLF.ko-syms.txt",
@@ -544,7 +562,8 @@
       ],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S948BXXU7ZZLC.ko-syms.txt"
@@ -573,7 +592,8 @@
       ],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S948BXXU7ZZLF.ko-syms.txt",
@@ -603,7 +623,8 @@
       ],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S948NKSU7ZZLF.ko-syms.txt",
@@ -635,7 +656,8 @@
       ],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S948USQU7ZZLC.ko-syms.txt",
@@ -667,7 +689,8 @@
       ],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S948USQU7ZZLF.ko-syms.txt",
@@ -695,7 +718,6 @@
       "verified": false,
       "verifiedMethods": [],
       "methods": [
-        "98260",
         "99491"
       ],
       "syms": {
@@ -724,7 +746,6 @@
       "verified": false,
       "verifiedMethods": [],
       "methods": [
-        "98260",
         "99491"
       ],
       "syms": {
@@ -754,7 +775,6 @@
         "99491"
       ],
       "methods": [
-        "98260",
         "99491"
       ],
       "syms": {
@@ -781,7 +801,6 @@
       "verified": false,
       "verifiedMethods": [],
       "methods": [
-        "98260",
         "99491"
       ],
       "syms": {
@@ -810,7 +829,6 @@
       "verified": false,
       "verifiedMethods": [],
       "methods": [
-        "98260",
         "99491"
       ],
       "syms": {
@@ -838,10 +856,10 @@
       "beta": null,
       "verified": true,
       "verifiedMethods": [
-        "99491"
+        "99491",
+        "143466"
       ],
       "methods": [
-        "98260",
         "99491",
         "143466"
       ],
@@ -870,7 +888,8 @@
       "verified": false,
       "verifiedMethods": [],
       "methods": [
-        "98260"
+        "98260",
+        "43284"
       ],
       "syms": {
         "98260": "syms/6.12.69-android16-6-p964381c-abogkiS948USQU6ZZKU-4k.txt"
@@ -896,7 +915,8 @@
       "verifiedMethods": [],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S948BXXS4BZIG.ko-syms.txt",
@@ -954,7 +974,8 @@
       "verifiedMethods": [],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S942BXXU7ZZLC.ko-syms.txt"
@@ -981,7 +1002,8 @@
       "verifiedMethods": [],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S947BXXU7ZZLC.ko-syms.txt"
@@ -1008,7 +1030,8 @@
       "verifiedMethods": [],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S947BXXU7ZZLF.ko-syms.txt",
@@ -1036,7 +1059,8 @@
       "verifiedMethods": [],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/A366BXXSDDZK4.ko-syms.txt",
@@ -1064,7 +1088,8 @@
       "verifiedMethods": [],
       "methods": [
         "98260",
-        "99491"
+        "99491",
+        "43284"
       ],
       "syms": {
         "99491": "syms/A366EXXSDDZK4.ko-syms.txt"
@@ -1093,12 +1118,43 @@
       ],
       "methods": [
         "98260",
-        "98260-a55"
+        "98260-a55",
+        "43284"
       ],
       "syms": {
         "98260": "syms/6.6.127-android15-8-abA566BXXUEDZJ1-4k.txt"
       },
       "module": {
+        "98260": "manager"
+      },
+      "note": null,
+      "tablet": false
+    },
+    {
+      "id": "S741BXXS4AZL2",
+      "release": "6.6.127-android15-8-abogkiS741BXXS4AZL2-4k",
+      "version": null,
+      "models": [
+        "SM-S741B"
+      ],
+      "family": "S26 FE",
+      "android": "Android 17",
+      "oneui": "One UI 9.0",
+      "beta": null,
+      "verified": false,
+      "verifiedMethods": [],
+      "methods": [
+        "98260",
+        "99491",
+        "99491-s25",
+        "98260-s25"
+      ],
+      "syms": {
+        "99491": "syms/S741BXXS4AZL2.ko-syms.txt",
+        "98260": "syms/6.6.127-android15-8-abogkiS741BXXS4AZL2-4k.txt"
+      },
+      "module": {
+        "99491": "99491_ksu_module.bin",
         "98260": "manager"
       },
       "note": null,
@@ -1111,7 +1167,7 @@
       "models": [
         "SM-S741U"
       ],
-      "family": "S24 FE",
+      "family": "S26 FE",
       "android": "Android 15 (One UI 8)",
       "oneui": "One UI 9.0",
       "beta": null,
@@ -1153,7 +1209,8 @@
         "98260",
         "99491",
         "99491-s25",
-        "98260-s25"
+        "98260-s25",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S938BXXUCDZIF.ko-syms.txt",
@@ -1183,7 +1240,8 @@
         "98260",
         "99491",
         "99491-s25",
-        "98260-s25"
+        "98260-s25",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S938BXXSEDZL1.ko-syms.txt",
@@ -1213,7 +1271,8 @@
         "98260",
         "99491",
         "99491-s25",
-        "98260-s25"
+        "98260-s25",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S936USQSEDZK6.ko-syms.txt",
@@ -1243,7 +1302,8 @@
         "98260",
         "99491",
         "99491-s25",
-        "98260-s25"
+        "98260-s25",
+        "43284"
       ],
       "syms": {
         "99491": "syms/S938BXXU5BYI3.ko-syms.txt",

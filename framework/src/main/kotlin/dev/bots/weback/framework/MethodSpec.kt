@@ -17,8 +17,12 @@ data class MethodSpec(
     val notes: String = "",
     val verified: Boolean = false,
     val evidence: String? = null,
+    val rootKind: String = "ksu",
 ) {
     fun engineMode(): String = mode ?: id
+
+    /** ksu: full root via KernelSU endgame. shell: temp uid 0 in shell context, no su. */
+    fun isShellRoot(): Boolean = rootKind == "shell"
 }
 
 object MethodRegistry {
@@ -109,6 +113,47 @@ object MethodRegistry {
             notes = "S26U port. Overwrites modprobe_path and runs the KernelSU endgame as root.",
             verified = false,
             evidence = "https://github.com/AwesomeHyper/CVE-2026-143466",
+        ),
+        MethodSpec(
+            id = "43503",
+            label = "DirtyClone page-cache write",
+            cve = "CVE-2026-43503",
+            poc = "poc_43503",
+            runner = "run_43503.sh",
+            requiresProfile = false,
+            requiresSyms = false,
+            requiresModule = false,
+            notes = "Universal GRO/ESP page-cache write into init's libbase. Temp uid 0 in shell context, no manager, gone on reboot.",
+            verified = false,
+            evidence = "https://gitlab.com/vanshsantoshi/DirtyCloneAndroid",
+            rootKind = "shell",
+        ),
+        MethodSpec(
+            id = "99284",
+            label = "NFQUEUE ESP page-cache write",
+            cve = "CVE-2026-99284",
+            poc = "poc_99284",
+            runner = "run_99284.sh",
+            requiresProfile = false,
+            requiresSyms = false,
+            requiresModule = false,
+            notes = "Universal IPsec/NFQUEUE page-cache write, libc setresuid hook resolved from ELF metadata. Temp uid 0 in shell context, no manager, gone on reboot.",
+            verified = false,
+            evidence = "https://gitlab.com/vanshsantoshi/cve-2026-99284-android",
+            rootKind = "shell",
+        ),
+        MethodSpec(
+            id = "43284",
+            label = "Dirty Frag page-cache write",
+            cve = "CVE-2026-43284",
+            poc = "poc_43284",
+            runner = "run_43284.sh",
+            requiresProfile = true,
+            requiresSyms = false,
+            requiresModule = false,
+            notes = "ESP in-place decrypt corrupts spliced page-cache frags (DFRoot chain, full KernelSU root). Cataloged by kernel window only, untested on every device. Samsung patched the 2026-12-05 BZL wave (6.12.69 p84ec37b); those profiles are excluded.",
+            verified = false,
+            evidence = "https://github.com/diabl0w/DFRoot",
         ),
     )
 

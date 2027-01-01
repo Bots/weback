@@ -1,0 +1,31 @@
+Third party sources vendored into the WeBack repository
+========================================================
+
+All exploit binaries shipped under assets/ are rebuilt from the sources in
+this directory. Nothing is shipped as an opaque prebuilt blob.
+
+cve-2026-99284/
+    From https://gitlab.com/vanshsantoshi/cve-2026-99284-android
+    (app/src/main/cpp). CVE-2026-99284 NFQUEUE/ESP page-cache write port.
+    Builds assets/exp99284.
+
+cve-2026-43503/
+    From https://gitlab.com/vanshsantoshi/DirtyCloneAndroid
+    (app/src/main/cpp + client). CVE-2026-43503 "DirtyClone" GRO page-cache
+    write port. main43503.c is a standalone driver written for WeBack that
+    #includes dirtyclone.c and replicates the app's JNI call sequence.
+    Builds assets/exp43503, assets/dcshell and assets/dc_payload_core.bin
+    (payload_core.S assembled and objcopy'd, see build.sh).
+
+ipsec-setup/
+    com.weback.ipsec.IpsecSetup, written for WeBack. app_process helper that
+    performs the IpSecManager SA setup from uid 2000 and hands the fds to the
+    exploit binaries. Builds assets/ipsec-setup.jar.
+
+Upstream repositories carry no LICENSE file (public source, all rights
+reserved by their author). Rebuild everything with:
+
+    sh third_party/build.sh
+
+Output hashes must match the binaries in assets/ (verified by
+scripts/verify_assets.py via assets/manifest.json).
