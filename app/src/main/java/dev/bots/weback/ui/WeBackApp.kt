@@ -131,6 +131,19 @@ private val Mint = Color(0xFF7CFFB2)
 private val Sky = Color(0xFF8AB4F8)
 private val Red = Color(0xFFFF7A7A)
 
+// Samsung builds that received the 2026-12-05 DirtyFrag fix-chain backport
+// (6.12.69 p84ec37b kernel wave, symbol-verified on S948BXXS7BZL3). The ESP
+// page-cache methods (43284/43503/99284) cannot work on these.
+private val DirtyFragPatchedProfiles = setOf(
+    "S942USQS7BZL5",
+    "S947USQS7BZL5",
+    "S948BXXS7BZL3",
+    "S948NKSS7BZL5",
+    "S948USQS7BZL3",
+    "S948USQS7BZL5",
+    "S942BXXS7BZL3",
+)
+
 /**
  * Root run state lives outside the composition so an in-flight run and its log
  * survive rotation. Process death still resets it; the poll loop re-detects
@@ -239,10 +252,15 @@ fun WeBackApp() {
             ).map { it.method.id }
             else -> methodCatalog.methods.map { it.id }
         }
-        // Universal shell-root methods run on any phone, so always offer them.
-        planned + methodCatalog.methods
+        // Universal shell-root methods run on almost any phone, so offer them
+        // by default. Skip them on the patched 2026-12-05 BZL wave: Samsung
+        // backported the DirtyFrag ESP fix chain into those kernels, so the
+        // page-cache shell-root writes cannot work there.
+        val matchedProfile = (effectiveMatch as? MatchResult.Match)?.profile
+        val dirtyFragPatched = matchedProfile != null && matchedProfile.id in DirtyFragPatchedProfiles
+        planned + (if (dirtyFragPatched) emptyList() else methodCatalog.methods
             .filter { it.isShellRoot() && it.id !in planned }
-            .map { it.id }
+            .map { it.id })
     }
     var selectedMethod by remember(plannedMethods) {
         mutableStateOf(plannedMethods.firstOrNull() ?: "99491")
