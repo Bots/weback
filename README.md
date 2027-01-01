@@ -208,6 +208,9 @@ personal GitHub for now:
 
 - Repository: <https://github.com/Bots/weback-data>
 - Raw URL pattern: `https://raw.githubusercontent.com/Bots/weback-data/main/<path>`
+- Live status page: <https://bots.github.io/weback/> renders the signed catalog
+  and test ledger (verified devices, ready-but-untested profiles, community run
+  reports) from the same data the app pulls.
 - App default remote: `Bots/weback-data` branch `main`.
 - App loads bundled assets first, then refreshes `methods.json` and `profiles.json` from
   GitHub when the network is available. The hero card shows the active data source
