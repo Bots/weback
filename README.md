@@ -231,13 +231,19 @@ personal GitHub for now:
 
 ## App layout
 
-Two tabs:
+Three tabs:
 
-- **Root**: Hero, Action, Readiness, Result, Safety, Quick start.
-- **Advanced**: Environment, Root details, Ledger, Device, Profile.
+- **Root**: the guided funnel. Welcome verdict, one hero card with the run button and
+  next step, method choice, result, setup checklist while setup is incomplete, the
+  verified "Works on" list, and the device catalog with family sections collapsed.
+- **Community**: the run ledger first, then an About card with the mission text and
+  how-it-works details under a TechDetails toggle.
+- **Device**: the action tab. Diagnostics with fix-it actions, the firmware updates
+  switch, SELinux mode, app root grants, root persistence, device snapshot, and the
+  profile picker.
 
-The root button lives in the Action card on the Root tab. All technical details stay
-available on the Advanced tab, so nothing is lost.
+The root button lives in the hero card on the Root tab. Technical details stay
+available under each card's TechDetails toggle, so nothing is lost.
 
 ## Quick start for a noob
 

@@ -8,13 +8,17 @@ binaries are stripped.
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import struct
+import subprocess
+import tempfile
 import zipfile
 from pathlib import Path
 
 MANIFEST_NAME = "manifest.json"
+SIGNED_ASSETS = ("manifest.json", "methods.json", "profiles.json", "ledger.json")
 DEFAULT_MAX_APK_BYTES = 10 * 1024 * 1024
 REQUIRED_ASSETS = (
     "run.sh",
@@ -73,6 +77,65 @@ def is_stripped(data: bytes) -> bool:
     if not names:
         return True
     return not any(n == ".symtab" or n.startswith(".debug") for n in names)
+
+
+def pinned_key() -> Path:
+    return Path(__file__).resolve().parent.parent / "trust" / "signing-pub.pem"
+
+
+def signature_ok(data: bytes, sig_b64: bytes, key: Path) -> bool:
+    """ECDSA/SHA-256 over data, base64 DER signature, via the openssl CLI."""
+    try:
+        der = base64.b64decode(sig_b64.strip())
+    except Exception:
+        return False
+    with tempfile.NamedTemporaryFile(suffix=".sig") as tf:
+        tf.write(der)
+        tf.flush()
+        proc = subprocess.run(
+            ["openssl", "dgst", "-sha256", "-verify", str(key),
+             "-signature", tf.name],
+            input=data, capture_output=True)
+    return proc.returncode == 0
+
+
+def check_signatures(assets: Path) -> list[str]:
+    """Verify every bundled asset signature against the pinned public key.
+
+    The app fail-closes on these at launch (verified boot disables ROOT), so
+    a stale .sig must fail this gate instead of shipping: v0.2.4 went out
+    with a manifest.json whose .sig did not match, and every install booted
+    into 'Toolchain failed verification. ROOT is disabled.'
+    """
+    key = pinned_key()
+    if not key.is_file():
+        return [f"missing pinned signing key: {key}"]
+    errors: list[str] = []
+    for name in SIGNED_ASSETS:
+        file = assets / name
+        sig = assets / f"{name}.sig"
+        if not file.is_file() or not sig.is_file():
+            errors.append(f"missing signed asset or signature: {name}(.sig)")
+            continue
+        if not signature_ok(file.read_bytes(), sig.read_bytes(), key):
+            errors.append(f"signature mismatch for {name} against pinned key")
+    return errors
+
+
+def check_apk_signatures(zf: zipfile.ZipFile) -> list[str]:
+    """Same signature gate for the bundled copies inside a release APK."""
+    key = pinned_key()
+    if not key.is_file():
+        return [f"missing pinned signing key: {key}"]
+    errors: list[str] = []
+    names = set(zf.namelist())
+    for name in SIGNED_ASSETS:
+        if f"assets/{name}" not in names or f"assets/{name}.sig" not in names:
+            errors.append(f"APK missing signed asset or signature: assets/{name}(.sig)")
+            continue
+        if not signature_ok(zf.read(f"assets/{name}"), zf.read(f"assets/{name}.sig"), key):
+            errors.append(f"APK signature mismatch for assets/{name} against pinned key")
+    return errors
 
 
 def check_assets(assets: Path) -> list[str]:
@@ -156,6 +219,8 @@ def check_apk(apk: Path, max_bytes: int) -> list[str]:
         if entry.get("sha256") != sha256(data):
             errors.append(f"APK asset hash mismatch: {name}")
 
+    errors += check_apk_signatures(zf)
+
     for name in NATIVE_BINARIES:
         data = zf.read(f"assets/{name}")
         if not is_stripped(data):
@@ -173,6 +238,7 @@ def main() -> int:
 
     assets = Path(args.assets)
     errors = check_assets(assets)
+    errors += check_signatures(assets)
     if args.apk:
         errors += check_apk(Path(args.apk), args.max_apk_bytes)
 
