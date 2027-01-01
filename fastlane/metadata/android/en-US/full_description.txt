@@ -1,0 +1,17 @@
+WeBack is an open source root access framework for Android. It is not a one-click root app and it is not a single exploit: it is a pipeline that runs multiple exploits and proofs of concept against multiple devices, driven by a profile catalog, a method registry, a test ledger, and a verified-claims policy.
+
+Two paths to root:
+
+- Exploit path (Samsung and other locked-bootloader devices): WeBack matches your exact kernel build against a profile catalog, then runs a public kernel exploit through Shizuku and a shared KernelSU endgame. Root is temporary for the current boot, one victim per boot, and SELinux stays Enforcing.
+- Flash path (Pixel, OnePlus, Motorola, Nothing, and any unlockable bootloader): no exploit and no profile needed. The KernelSU manager patches your boot image (init_boot on Pixels), you flash it once with fastboot, and the root is permanent.
+
+Everything is data, not hardcoded logic. Devices, builds, exploits, and methods live in a signed catalog (github.com/Bots/weback-data) that every install pulls on launch, so new phones and methods appear without an app update.
+
+Claims stay honest through a public test ledger: a profile is only marked verified after a real run on that hardware produced root, and every install can see the ledger it came from. The app fails closed if any signature in the verified boot chain does not match.
+
+Safety is explicit: exact profile match before any run, preflight checks, a first-launch liability notice, PARKED=1 detection that blocks same-boot reruns, SHA-256 manifests for everything staged, and no telemetry.
+
+WeBack is dual-use security research software: run it only on devices you own, back up first, and understand that kernel exploits can panic, bootloop, or in a worst case lose data. No affiliation with Samsung, Google, KernelSU, or OneSU. Bundled KernelSU modules are GPL-3.0; the app is MIT.
+
+Source: https://github.com/Bots/weback
+Catalog and ledger: https://github.com/Bots/weback-data
