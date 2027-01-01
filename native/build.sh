@@ -36,6 +36,10 @@ echo "CC uid0"
 "$CC" -O2 -g0 -s -fPIE -pie -pthread -Wall -Wextra -Wno-unused-parameter \
     -Wl,-z,max-page-size=16384 -o "$OUT/uid0" "$HERE/uid0.c"
 
+echo "CC ksu_uapi7_probe"
+"$CC" -O2 -g0 -s -fPIE -pie -pthread -Wall -Wextra -Wno-unused-parameter \
+    -Wl,-z,max-page-size=16384 -o "$OUT/ksu_uapi7_probe" "$HERE/ksu_uapi7_probe.c"
+
 echo "CC ksu_regrant"
 "$CC" -O2 -g0 -s -fPIE -pie -pthread -Wall -Wextra -Wno-unused-parameter \
     -Wl,-z,max-page-size=16384 -o "$OUT/ksu_regrant" "$HERE/ksu_regrant.c"
