@@ -1,5 +1,5 @@
 release=6.6.127-android15-8-abogkiS741BXXS4AZL2-4k
-site_slide_input=0xffffffc080197280
+site_slide_input=0xffffffc080bc5724
 site_cred=0xffffffc0800e51c8
 site_paranoid=0xffffffc08233b3b4
 addr_selinux_state=0xffffffc08259f7f8
