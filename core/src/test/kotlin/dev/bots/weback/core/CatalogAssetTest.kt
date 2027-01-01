@@ -28,8 +28,11 @@ class CatalogAssetTest {
         )
         val match = assertIs<MatchResult.Match>(result)
         assertEquals("S948USQS7BZL5", match.profile.id)
-        assertEquals(listOf("99491"), match.profile.verifiedMethods)
-        assertTrue(match.profile.methods.containsAll(listOf("98260", "99491")))
+        assertEquals(listOf("99491", "143466"), match.profile.verifiedMethods)
+        assertTrue(match.profile.methods.containsAll(listOf("99491", "143466")))
+        // 98260 was dropped from the December p84ec37b wave (cred plant freezes
+        // those kernels at exec resume); it must not creep back onto this profile.
+        assertTrue(!match.profile.methods.contains("98260"))
     }
 
     @Test
