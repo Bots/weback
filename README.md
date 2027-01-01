@@ -9,10 +9,10 @@ method registry, a test ledger, and a verified-claims policy.
 WeBack is device agnostic: devices, builds, exploits, and methods are data (profiles and
 methods JSON), not hardcoded in the app.
 
-Device support: 43 profiles covering 30 models. 16 profiles are verified on hardware
-(9 models on CVE-2026-98260, 4 models on CVE-2026-99491); the rest are derived and
-untested until someone runs them. See "Device support status" below and
-[`docs/SCOPE.md`](docs/SCOPE.md).
+Device support: 47 profiles covering 35 models. 16 profiles are verified on hardware
+(9 models on CVE-2026-98260, 4 models on CVE-2026-99491, and the S26 Ultra December
+build on CVE-2026-143466); the rest are derived and untested until someone runs them.
+See "Device support status" below and [`docs/SCOPE.md`](docs/SCOPE.md).
 Gradle 9.7.1 / AGP 9.3.2 / Kotlin 2.4.10. Pure JVM core (catalog, protocol, run policy,
 precheck, journal), reusable framework module, Shizuku transport, manager detection,
 device snapshot, and a Compose Material3 app. The full analysis and plan live in
@@ -88,7 +88,13 @@ Current registered methods:
 
 - **CVE-2026-98260**: POSIX CPU timer use-after-free after a failed `execve()`. Generic
   kernel path, more likely to park a zombie or panic. Runner `run.sh`. Evidence:
-  <https://github.com/woshigenm/CVE-2026-98260>.
+  <https://github.com/woshigenm/CVE-2026-98260>. Dropped from the 6.12.69 `p84ec37b`
+  December-wave builds after a root-cause investigation (the cred plant write freezes
+  those kernels at exec resume); it stays available on earlier builds such as
+  SM-S942B `pc8e829d`.
+- **CVE-2026-43284**: qcacld Wi-Fi driver DirtyFrag use-after-free. Registered for
+  builds whose kernel carries the DirtyFrag backport (gated on a symbol check);
+  symbol-verified but not yet confirmed on hardware.
 - **CVE-2026-99491**: Wacom HID `input_dev` use-after-free. Wacom HID path, preferred when
   a profile lists it. Runner `run.sh`. Evidence:
   <https://github.com/gsmchen/CVE-2026-99491-SAMSUNG-S25-POC>.
@@ -112,16 +118,24 @@ confirmed a root on that hardware yet.
 
 Verified on hardware (16 profiles):
 
-- **CVE-2026-98260** (9 models): SM-A556E (A55), SM-A566B (A56), SM-S741U (S24 FE),
+- **CVE-2026-98260** (9 models): SM-A556E (A55), SM-A566B (A56), SM-S741U (S26 FE),
   SM-S942B, SM-S942U/S942U1 (S26), SM-S947U/S947U1 (S26+), SM-S948B, SM-S948N,
   SM-S948U/S948U1 (S26 Ultra).
 - **CVE-2026-99491** (4 models): SM-F976B (Z Fold), SM-S926B (S24+), SM-S948B,
   SM-S948U/S948U1 (S26 Ultra).
+- **CVE-2026-143466** (1 model): SM-S948U/S948U1 on the December build
+  (`S948USQS7BZL5`), verified on device with root confirmed via `su -c id`.
+
+About the December 2026 wave (`p84ec37b` kernels): CVE-2026-98260 was dropped from
+those six builds after a root-cause bisect showed its cred plant write freezes the
+kernel at exec resume. CVE-2026-99491 and CVE-2026-143466 are the verified working
+methods there; SM-S942B on `pc8e829d` keeps 98260.
 
 Untested (profiles exist, no hardware confirmation yet): S23, S24, S24 Ultra, S25 Ultra,
-S25+, S26 (some builds), S26+ (some builds), S26 Ultra (some builds), Z Fold (other
-builds), A16, A24, A36, Tab A11+, Tab S10 Ultra. If your device is listed here, the run
-is experimental: it may work, park a zombie, or panic. One victim per boot.
+S25+, S26 (some builds), S26+ (some builds), S26 Ultra (some builds), S26 FE
+(international SM-S741B), Z Fold (other builds), A07, A16, A17, A24, A36, Tab A11+,
+Tab S10 Ultra. If your device is listed here, the run is experimental: it may work,
+park a zombie, or panic. One victim per boot.
 
 Tested and working on your device but untested on yours? That is the normal state for
 every new profile: the catalog says "this build should be rootable", and only the ledger
