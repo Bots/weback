@@ -84,7 +84,7 @@
       "requiresModule": true,
       "moduleName": "ksu-ko",
       "notes": "S26U port. Overwrites modprobe_path and runs the KernelSU endgame as root.",
-      "verified": false,
+      "verified": true,
       "evidence": "https://github.com/AwesomeHyper/CVE-2026-143466"
     },
     {
