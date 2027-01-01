@@ -2190,10 +2190,19 @@ static int ksu_kmi(const char *release, char *out, size_t cap)
     const char *a = strstr(release, "-android");
     int android = 0, major = 0, minor = 0;
 
-    if (!a || sscanf(a, "-android%d-%d.%d", &android, &major, &minor) != 3)
-        return -1;
-    snprintf(out, cap, "android%d-%d.%d", android, major, minor);
-    return 0;
+    /* KHI style: 6.6.127-android15-8-... -> android15-6.6 (minor in the tag) */
+    if (a && sscanf(a, "-android%d-%d.%d", &android, &major, &minor) == 3) {
+        snprintf(out, cap, "android%d-%d.%d", android, major, minor);
+        return 0;
+    }
+    /* Samsung style: 6.12.69-android16-6-... -> android16-6.12 (minor from
+     * the kernel version; the tag carries only the major) */
+    if (a && sscanf(a, "-android%d-%d", &android, &major) == 2 &&
+        sscanf(release, "%d.%d", &major, &minor) == 2) {
+        snprintf(out, cap, "android%d-%d.%d", android, major, minor);
+        return 0;
+    }
+    return -1;
 }
 
 static int ksu_copy_file(const char *src, const char *dst, int mode)
